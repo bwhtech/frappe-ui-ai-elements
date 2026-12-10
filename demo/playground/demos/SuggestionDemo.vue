@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { Suggestion, Suggestions } from "frappe-ui-ai-elements";
+import { Suggestion, Suggestions, type SuggestionsLayout } from "frappe-ui-ai-elements";
 import { useLog } from "../log";
 import type { Values } from "../types";
 import { worst as w } from "../worst";
 
 const props = defineProps<{ v: Values; worst: boolean }>();
 const log = useLog();
+const layout = computed(() => props.v.layout as SuggestionsLayout);
 const pool = [
 	"Track volunteers: name, phone, area and free days",
 	"A sign-up form for our weekend food drive",
@@ -21,7 +22,7 @@ const items = computed(() =>
 </script>
 
 <template>
-	<Suggestions :wrap="Boolean(v.wrap)" :stack="Boolean(v.stack)">
+	<Suggestions :layout="layout">
 		<Suggestion v-for="(s, i) in items" :key="i" :suggestion="s" :icon="v.icon ? 'lucide-sparkles' : undefined" @select="log('select', $event)" />
 	</Suggestions>
 </template>

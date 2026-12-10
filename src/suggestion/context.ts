@@ -1,15 +1,17 @@
 import { computed, inject, provide, type ComputedRef, type InjectionKey } from "vue";
 
-const key: InjectionKey<ComputedRef<boolean>> = Symbol("Suggestions");
+export type SuggestionsLayout = "scroll" | "wrap" | "stack";
 
-/** Suggestions says whether it stacks, so each Suggestion takes the shape of the person's message. */
-export function provideStacked(stacked: () => boolean) {
-	provide(key, computed(stacked));
+const key: InjectionKey<ComputedRef<SuggestionsLayout>> = Symbol("Suggestions");
+
+/** Suggestions shares its layout so each Suggestion takes the matching shape. */
+export function provideSuggestionsLayout(layout: () => SuggestionsLayout) {
+	provide(key, computed(layout));
 }
 
-export function useStacked() {
+export function useSuggestionsLayout() {
 	return inject(
 		key,
-		computed(() => false),
+		computed<SuggestionsLayout>(() => "scroll"),
 	);
 }

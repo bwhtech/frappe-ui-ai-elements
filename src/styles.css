@@ -505,7 +505,7 @@
 		opacity: 0;
 	}
 }
-[data-slot="suggestions"][data-stack] > [data-slot="suggestion"] {
+[data-slot="suggestions"][data-layout="stack"] > [data-slot="suggestion"] {
 	animation: suggestion-in 600ms backwards;
 	animation-timing-function: var(--ease-out-strong);
 	animation-timing-function: linear(
@@ -537,21 +537,21 @@
 		1
 	);
 }
-[data-slot="suggestions"][data-stack] > [data-slot="suggestion"]:nth-child(1) {
+[data-slot="suggestions"][data-layout="stack"] > [data-slot="suggestion"]:nth-child(1) {
 	--suggestion-rise: 10px;
 }
-[data-slot="suggestions"][data-stack] > [data-slot="suggestion"]:nth-child(2) {
+[data-slot="suggestions"][data-layout="stack"] > [data-slot="suggestion"]:nth-child(2) {
 	--suggestion-rise: 8px;
 	animation-delay: 120ms;
 }
-[data-slot="suggestions"][data-stack] > [data-slot="suggestion"]:nth-child(3) {
+[data-slot="suggestions"][data-layout="stack"] > [data-slot="suggestion"]:nth-child(3) {
 	animation-delay: 210ms;
 }
-[data-slot="suggestions"][data-stack] > [data-slot="suggestion"]:nth-child(n + 4) {
+[data-slot="suggestions"][data-layout="stack"] > [data-slot="suggestion"]:nth-child(n + 4) {
 	animation-delay: 270ms;
 }
 @media (prefers-reduced-motion: reduce) {
-	[data-slot="suggestions"][data-stack] > [data-slot="suggestion"]:nth-child(n) {
+	[data-slot="suggestions"][data-layout="stack"] > [data-slot="suggestion"]:nth-child(n) {
 		animation: suggestion-fade-in 200ms var(--ease-out-strong) backwards;
 	}
 }

@@ -28,10 +28,10 @@ const picked = ref("");
 			<Suggestions>
 				<Suggestion v-for="s in suggestions" :key="s" :suggestion="s" @select="picked = $event" />
 			</Suggestions>
-			<Suggestions wrap>
+			<Suggestions layout="wrap">
 				<Suggestion v-for="s in suggestions" :key="s" :suggestion="s" icon="lucide-sparkles" @select="picked = $event" />
 			</Suggestions>
-			<Suggestions stack>
+			<Suggestions layout="stack">
 				<Suggestion v-for="s in suggestions.slice(0, 3)" :key="s" :suggestion="s" @select="picked = $event" />
 			</Suggestions>
 			<p class="text-sm text-ink-gray-5">Picked: <span class="text-ink-gray-8">{{ picked || "—" }}</span></p>
