@@ -489,3 +489,69 @@
 [data-slot="response-table"] :is(th, td)[align="center"] {
 	text-align: center;
 }
+
+/* Stacked suggestions arrive as a wave once all are written: the first leads and rises the
+   furthest, the rest follow with shrinking gaps. A critically damped spring (no overshoot), as
+   linear(); browsers without linear() keep ease-out-strong. `backwards` holds the start only
+   through the delay, so hover and press stay free afterwards. Reduced motion: one fade, together. */
+@keyframes suggestion-in {
+	from {
+		opacity: 0;
+		translate: 0 var(--suggestion-rise, 6px);
+	}
+}
+@keyframes suggestion-fade-in {
+	from {
+		opacity: 0;
+	}
+}
+[data-slot="suggestions"][data-layout="stack"] > [data-slot="suggestion"] {
+	animation: suggestion-in 600ms backwards;
+	animation-timing-function: var(--ease-out-strong);
+	animation-timing-function: linear(
+		0,
+		0.053,
+		0.169,
+		0.304,
+		0.434,
+		0.551,
+		0.649,
+		0.73,
+		0.794,
+		0.844,
+		0.883,
+		0.913,
+		0.935,
+		0.952,
+		0.965,
+		0.974,
+		0.981,
+		0.986,
+		0.99,
+		0.993,
+		0.995,
+		0.996,
+		0.997,
+		0.998,
+		0.999,
+		1
+	);
+}
+[data-slot="suggestions"][data-layout="stack"] > [data-slot="suggestion"]:nth-child(1) {
+	--suggestion-rise: 10px;
+}
+[data-slot="suggestions"][data-layout="stack"] > [data-slot="suggestion"]:nth-child(2) {
+	--suggestion-rise: 8px;
+	animation-delay: 120ms;
+}
+[data-slot="suggestions"][data-layout="stack"] > [data-slot="suggestion"]:nth-child(3) {
+	animation-delay: 210ms;
+}
+[data-slot="suggestions"][data-layout="stack"] > [data-slot="suggestion"]:nth-child(n + 4) {
+	animation-delay: 270ms;
+}
+@media (prefers-reduced-motion: reduce) {
+	[data-slot="suggestions"][data-layout="stack"] > [data-slot="suggestion"]:nth-child(n) {
+		animation: suggestion-fade-in 200ms var(--ease-out-strong) backwards;
+	}
+}
