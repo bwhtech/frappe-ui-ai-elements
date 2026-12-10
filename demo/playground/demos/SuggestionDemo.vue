@@ -21,7 +21,7 @@ const items = computed(() =>
 </script>
 
 <template>
-	<Suggestions :wrap="Boolean(v.wrap)">
+	<Suggestions :wrap="Boolean(v.wrap)" :stack="Boolean(v.stack)">
 		<Suggestion v-for="(s, i) in items" :key="i" :suggestion="s" :icon="v.icon ? 'lucide-sparkles' : undefined" @select="log('select', $event)" />
 	</Suggestions>
 </template>

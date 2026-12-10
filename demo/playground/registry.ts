@@ -154,8 +154,8 @@ export const entries: Entry[] = [
 		id: "suggestion",
 		group: "Chat",
 		label: "Suggestion",
-		description: "One-click prompts in a row that scrolls sideways, or wraps.",
-		controls: [range("count", "Count", 1, 8, 4), bool("wrap", "Wrap"), bool("icon", "Icon")],
+		description: "One-click prompts in a row that scrolls sideways, wraps, or stacks at the end edge after a reply.",
+		controls: [range("count", "Count", 1, 8, 4), bool("wrap", "Wrap"), bool("stack", "Stack"), bool("icon", "Icon")],
 		demo: SuggestionDemo,
 	},
 	{

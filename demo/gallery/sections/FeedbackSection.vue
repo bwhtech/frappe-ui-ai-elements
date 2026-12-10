@@ -19,13 +19,20 @@ const picked = ref("");
 			<Marker variant="border"><MarkerContent>Thread started from the Volunteer list</MarkerContent></Marker>
 		</div>
 	</DemoBlock>
-	<DemoBlock id="suggestion" title="Suggestion" description="A row that scrolls sideways (with an edge fade) and a wrapped variant.">
+	<DemoBlock
+		id="suggestion"
+		title="Suggestion"
+		description="A row that scrolls sideways (with an edge fade), a wrapped variant, and a stack for what to ask after a reply."
+	>
 		<div class="flex flex-col gap-4">
 			<Suggestions>
 				<Suggestion v-for="s in suggestions" :key="s" :suggestion="s" @select="picked = $event" />
 			</Suggestions>
 			<Suggestions wrap>
 				<Suggestion v-for="s in suggestions" :key="s" :suggestion="s" icon="lucide-sparkles" @select="picked = $event" />
+			</Suggestions>
+			<Suggestions stack>
+				<Suggestion v-for="s in suggestions.slice(0, 3)" :key="s" :suggestion="s" @select="picked = $event" />
 			</Suggestions>
 			<p class="text-sm text-ink-gray-5">Picked: <span class="text-ink-gray-8">{{ picked || "—" }}</span></p>
 		</div>
