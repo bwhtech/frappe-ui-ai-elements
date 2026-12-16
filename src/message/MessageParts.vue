@@ -28,7 +28,15 @@ import { useInBubble, useMessageRole } from "./context";
  * With an approved build plan (provideBuildPlan), the steps for each plan item
  * sit under one line with the item's status, and update_plan calls are not shown.
  */
-const props = withDefaults(defineProps<{ message: UIMessage; streaming?: boolean }>(), { streaming: false });
+const props = withDefaults(
+	defineProps<{
+		message: UIMessage;
+		streaming?: boolean;
+		/** How long the model thought for a reasoning part, in seconds. Without it, the time is measured while the part streams on the page. */
+		reasoningDuration?: (part: ReasoningUIPart) => number | undefined;
+	}>(),
+	{ streaming: false, reasoningDuration: undefined },
+);
 const emit = defineEmits<{
 	approve: [approvalId: string];
 	deny: [approvalId: string];
@@ -189,11 +197,16 @@ function isStreamingText(part: Part) {
 			<template v-for="item in workItems(group)" :key="itemKey(item)">
 				<ToolGroup v-if="item.kind === 'fold'" v-bind="summarizeSteps(item.parts, streaming, labels)">
 					<template v-for="part in item.parts" :key="partKey(part)">
-						<ReasoningPart v-if="part.type === 'reasoning'" :text="part.text" :streaming="isReasoningStreaming(part)" />
+						<ReasoningPart v-if="part.type === 'reasoning'" :text="part.text" :streaming="isReasoningStreaming(part)" :duration="reasoningDuration?.(part)" />
 						<ToolPart v-else :part="asTool(part)" :streaming="streaming" />
 					</template>
 				</ToolGroup>
-				<ReasoningPart v-else-if="item.part.type === 'reasoning'" :text="item.part.text" :streaming="isReasoningStreaming(item.part)" />
+				<ReasoningPart
+					v-else-if="item.part.type === 'reasoning'"
+					:text="item.part.text"
+					:streaming="isReasoningStreaming(item.part)"
+					:duration="reasoningDuration?.(item.part)"
+				/>
 				<ToolPart
 					v-else
 					:part="asTool(item.part)"
