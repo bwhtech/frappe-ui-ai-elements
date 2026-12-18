@@ -158,7 +158,11 @@ export class MessageScrollerController {
 
 	private connect() {
 		if (!this.viewport || !this.content || this.resizeObserver) return;
-		this.resizeObserver = new ResizeObserver(() => this.schedule(() => this.handleResize()));
+		this.resizeObserver = new ResizeObserver(() => {
+			// Reach the end before this frame paints, or it shows the old position for a frame.
+			if (this.mode === "following-bottom" && this.options().autoScroll) this.scrollToEnd({ behavior: "auto" });
+			this.schedule(() => this.handleResize());
+		});
 		this.resizeObserver.observe(this.viewport);
 		this.resizeObserver.observe(this.content);
 		this.mutationObserver = new MutationObserver(() => this.handleContentChange());
