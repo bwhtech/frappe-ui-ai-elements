@@ -34,7 +34,7 @@ export class MarkdownRenderer {
 		if (cached !== undefined) return cached;
 		if (token.type === "table") alignNumbers(token as Tokens.Table);
 		const list = Object.assign([token], { links }) as unknown as Parameters<typeof marked.parser>[0];
-		const clean = DOMPurify.sanitize(marked.parser(list, { ...marked.defaults, gfm: true, breaks: true }), { ADD_ATTR: ["target"] });
+		const clean = purify.sanitize(marked.parser(list, { ...marked.defaults, gfm: true, breaks: true }), { ADD_ATTR: ["target"] });
 		// A wide table scrolls on its own instead of widening the reply. Focusable so keyboards can scroll it.
 		const html = token.type === "table" ? `<div data-slot="response-table" tabindex="0" role="region" aria-label="Table">${clean}</div>` : clean;
 		if (this.cache.size > 500) this.cache.clear();
@@ -100,8 +100,9 @@ const inlineMath: TokenizerAndRendererExtension = {
 	renderer: (token) => tex(token.text, token.display),
 };
 
-/** A private instance, so the maths rules do not change the app's own marked. */
+/** Private instances, so the maths rules and the link hook do not change the app's own marked and DOMPurify. */
 const marked = new Marked({ extensions: [blockMath, inlineMath] });
+const purify = DOMPurify();
 
 /** KaTeX's HTML for the eye and MathML for screen readers. Maths that does not parse shows its source as plain text. */
 function tex(source: string, displayMode: boolean) {
@@ -135,7 +136,7 @@ function hasOpenFence(text: string) {
 	return (text.match(/^\s*(```|~~~)/gm)?.length ?? 0) % 2 === 1;
 }
 
-DOMPurify.addHook("afterSanitizeAttributes", (node) => {
+purify.addHook("afterSanitizeAttributes", (node) => {
 	if (node.tagName === "A" && node.getAttribute("href")?.match(/^https?:/)) {
 		node.setAttribute("target", "_blank");
 		node.setAttribute("rel", "noreferrer");
