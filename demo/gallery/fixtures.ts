@@ -234,6 +234,7 @@ export const richReplyCitations = new Map([
 		{
 			url: "https://docs.frappe.io/framework/user/en/basics/doctypes",
 			title: "DocTypes",
+			number: 1,
 			description: "A DocType is the core building block of any application based on the Frappe Framework. It describes the model and the view of your data.",
 		},
 	],
