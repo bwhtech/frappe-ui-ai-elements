@@ -12,9 +12,9 @@ export interface QueuedMessage {
 
 /**
  * Messages the person wrote while the agent was still working. Sits on top of the
- * PromptInput. Each row can be dragged into a new order, edited in place, removed,
- * or sent now with Steer (the page stops the current reply first). The page owns
- * the list and sends the first item when the agent is free.
+ * PromptInput. Each row can be dragged into a new order (or moved with the arrow keys
+ * on its grip), edited in place, removed, or sent now with Steer (the page stops the
+ * current reply first). The page owns the list and sends the first item when the agent is free.
  */
 const props = defineProps<{ items: QueuedMessage[] }>();
 const emit = defineEmits<{
@@ -31,6 +31,7 @@ const draft = ref("");
 const editor = ref<HTMLTextAreaElement[]>([]);
 const dragged = ref<string | null>(null);
 const over = ref<string | null>(null);
+const announcement = ref("");
 
 // The page sent or removed the row being edited: drop the edit, there is nothing left to save it to.
 watch(
@@ -74,6 +75,42 @@ function onDrop(target: string) {
 	ids.splice(at, 0, from);
 	emit("reorder", ids);
 }
+
+async function onGripKeydown(event: KeyboardEvent, id: string) {
+	const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+	if (!step) return;
+	event.preventDefault();
+	const ids = props.items.map((item) => item.id);
+	const from = ids.indexOf(id);
+	const to = from + step;
+	if (to < 0 || to >= ids.length) return;
+	ids.splice(to, 0, ...ids.splice(from, 1));
+	emit("reorder", ids);
+	announcement.value = `Moved to ${to + 1} of ${ids.length}`;
+	// Moving the row in the DOM takes focus off its grip.
+	const grip = event.currentTarget as HTMLElement;
+	await nextTick();
+	grip.focus();
+}
+
+// Touch has no HTML drag and drop, so a finger on the grip drags with pointer events.
+function onGripPointerdown(event: PointerEvent, id: string) {
+	if (event.pointerType !== "touch") return;
+	(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+	dragged.value = id;
+}
+
+function onGripPointermove(event: PointerEvent) {
+	if (event.pointerType !== "touch" || !dragged.value) return;
+	const row = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-slot='prompt-input-queue-item']");
+	over.value = row?.dataset.id ?? null;
+}
+
+function onGripPointerup(event: PointerEvent) {
+	if (event.pointerType !== "touch" || !dragged.value) return;
+	if (over.value) onDrop(over.value);
+	else dragged.value = null;
+}
 </script>
 
 <template>
@@ -108,20 +145,31 @@ function onDrop(target: string) {
 								v-for="item in items"
 								:key="item.id"
 								data-slot="prompt-input-queue-item"
+								:data-id="item.id"
 								class="group flex items-center gap-1.5 py-0.5 pl-1.5 pr-2 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:gap-x-4"
 								:class="over === item.id && dragged !== item.id && 'shadow-[inset_0_2px_0_var(--outline-gray-4)]'"
 								@dragover.prevent="over = item.id"
 								@dragleave="over === item.id && (over = null)"
 								@drop.prevent="onDrop(item.id)"
 							>
-								<span
-									class="lucide-grip-vertical size-4 shrink-0 cursor-grab text-ink-gray-4"
-									:class="items.length < 2 && 'invisible'"
-									draggable="true"
-									aria-hidden="true"
-									@dragstart="dragged = item.id"
-									@dragend="dragged = over = null"
-								/>
+								<Tooltip text="Drag, or use the arrow keys, to move">
+									<button
+										type="button"
+										class="touch-target flex shrink-0 cursor-grab touch-none items-center rounded-4 text-ink-gray-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+										:class="items.length < 2 && 'invisible'"
+										draggable="true"
+										aria-label="Move"
+										@dragstart="dragged = item.id"
+										@dragend="dragged = over = null"
+										@keydown="onGripKeydown($event, item.id)"
+										@pointerdown="onGripPointerdown($event, item.id)"
+										@pointermove="onGripPointermove"
+										@pointerup="onGripPointerup"
+										@pointercancel="dragged = over = null"
+									>
+										<span class="lucide-grip-vertical size-4" aria-hidden="true" />
+									</button>
+								</Tooltip>
 								<textarea
 									v-if="editing === item.id"
 									ref="editor"
@@ -149,6 +197,7 @@ function onDrop(target: string) {
 								</Tooltip>
 							</li>
 						</ol>
+						<p class="sr-only" aria-live="polite">{{ announcement }}</p>
 					</div>
 				</CollapseTransition>
 			</section>
