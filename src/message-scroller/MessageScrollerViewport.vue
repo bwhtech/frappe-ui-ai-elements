@@ -33,7 +33,7 @@ onBeforeUnmount(() => {
 		class="scroll-fade-b scrollbar-thin size-full min-h-0 min-w-0 overflow-y-auto overscroll-contain [scrollbar-gutter:auto] sm:[scrollbar-gutter:stable_both-edges] data-[pending-scroll]:invisible"
 		@scroll.passive="controller.onScroll()"
 		@wheel.passive="controller.onWheel($event)"
-		@touchmove.passive="controller.onTouchMove()"
+		@touchmove.passive="controller.onTouchMove($event)"
 		@keydown="controller.onKeydown($event)"
 		@pointerdown="controller.onPointerDown($event)"
 	>
