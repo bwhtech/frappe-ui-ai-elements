@@ -3,7 +3,11 @@ import { onBeforeUnmount, watch } from "vue";
 import Attachment from "../attachment/Attachment.vue";
 import { usePromptInput } from "./context";
 
-/** Sits above the textarea. Shows attached files by default, with a preview of images. */
+/**
+ * Sits above the textarea. Shows attached files by default, with a preview of images. Put
+ * other chips, such as a quote or a chosen skill, in `#start`: they sit in the same row,
+ * before the files. The default slot replaces the files.
+ */
 const { files, removeFile } = usePromptInput("PromptInputHeader");
 
 const previews = new Map<File, string>();
@@ -34,7 +38,12 @@ onBeforeUnmount(() => previews.forEach((url) => URL.revokeObjectURL(url)));
 </script>
 
 <template>
-	<div v-if="$slots.default || files.length" data-slot="prompt-input-header" class="flex flex-wrap gap-2 px-2.5 pt-2.5 [@media(pointer:coarse)]:gap-y-3">
+	<div
+		v-if="$slots.default || $slots.start || files.length"
+		data-slot="prompt-input-header"
+		class="flex flex-wrap gap-2 px-2.5 pt-2.5 [@media(pointer:coarse)]:gap-y-3"
+	>
+		<slot name="start" />
 		<slot>
 			<Attachment
 				v-for="file in files"

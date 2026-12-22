@@ -155,7 +155,7 @@ export const entries: Entry[] = [
 		group: "Chat",
 		label: "Suggestion",
 		description: "One-click prompts in a row that scrolls sideways, wraps, or stacks at the end edge after a reply.",
-		controls: [range("count", "Count", 1, 8, 4), segment("layout", "Layout", ["scroll", "wrap", "stack"]), bool("icon", "Icon")],
+		controls: [range("count", "Count", 1, 8, 4), segment("layout", "Layout", ["scroll", "wrap", "responsive", "stack"]), bool("icon", "Icon")],
 		demo: SuggestionDemo,
 	},
 	{
