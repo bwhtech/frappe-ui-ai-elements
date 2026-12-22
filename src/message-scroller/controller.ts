@@ -59,13 +59,14 @@ export class MessageScrollerController {
 
 	setViewport(element: HTMLElement | null) {
 		this.viewport = element;
-		this.connect();
+		this.reconnect();
 		this.visibility.reconnect();
 	}
 
 	setContent(element: HTMLElement | null) {
 		this.content = element;
-		this.connect();
+		if (!element) this.itemCount = 0;
+		this.reconnect();
 	}
 
 	setSpacer(element: HTMLElement | null) {
@@ -73,9 +74,7 @@ export class MessageScrollerController {
 	}
 
 	disconnect() {
-		this.resizeObserver?.disconnect();
-		this.mutationObserver?.disconnect();
-		this.resizeObserver = this.mutationObserver = null;
+		this.unobserve();
 		this.visibility.disconnect();
 		if (this.frame !== null) cancelAnimationFrame(this.frame);
 		if (this.autoscrollTimer) clearTimeout(this.autoscrollTimer);
@@ -145,7 +144,7 @@ export class MessageScrollerController {
 	}
 
 	onKeydown(event: KeyboardEvent) {
-		if (isEditable(event.target)) return;
+		if (isEditable(event.target) || (event.key === " " && isPressedBySpace(event.target))) return;
 		if (USER_SCROLL_KEYS.has(event.key)) this.releaseToReader();
 	}
 
@@ -158,8 +157,16 @@ export class MessageScrollerController {
 
 	// --- reconciliation ---------------------------------------------------
 
-	private connect() {
-		if (!this.viewport || !this.content || this.resizeObserver) return;
+	private unobserve() {
+		this.resizeObserver?.disconnect();
+		this.mutationObserver?.disconnect();
+		this.resizeObserver = this.mutationObserver = null;
+	}
+
+	/** The viewport and content can be replaced while the scroller stays, so each new pair is observed afresh. */
+	private reconnect() {
+		this.unobserve();
+		if (!this.viewport || !this.content) return;
 		this.resizeObserver = new ResizeObserver(() => {
 			// Reach the end before this frame paints, or it shows the old position for a frame.
 			if (this.mode === "following-bottom" && this.options().autoScroll) this.scrollToEnd({ behavior: "auto" });
@@ -408,6 +415,11 @@ function prefersReducedMotion() {
 function isEditable(target: EventTarget | null) {
 	if (!(target instanceof HTMLElement)) return false;
 	return target.isContentEditable || target.matches("input, textarea, select");
+}
+
+/** Space presses a button; it scrolls from anywhere else. */
+function isPressedBySpace(target: EventTarget | null) {
+	return target instanceof Element && target.matches("button, summary, [role='button']");
 }
 
 function scrollsOnItsOwn(element: Element) {
