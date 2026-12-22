@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from "vue";
 import { Button } from "frappe-ui";
-import { FileTree, StackTrace, Subagent, Terminal, TestResults, ToolPart, type FileTreeNode, type TestSuite } from "frappe-ui-ai-elements";
+import { FileTree, StackTrace, Subagent, SubagentGroup, Terminal, TestResults, ToolPart, type FileTreeNode, type TestSuite } from "frappe-ui-ai-elements";
 import DemoBlock from "../DemoBlock.vue";
 import { toolStates } from "../fixtures";
 
@@ -115,6 +115,11 @@ const selected = ref("seva/hooks.py");
 			<Subagent name="data import" status="running" task="Add 20 sample volunteers.">
 				<ToolPart :part="toolStates[1].part" />
 			</Subagent>
+			<SubagentGroup :statuses="['done', 'running', 'error']">
+				<Subagent name="supplier check" task="Find suppliers with no GST number." :duration="9" result="**4 suppliers** have no GST number." />
+				<Subagent name="stock count" status="running" task="Compare the counted stock with the ledger." />
+				<Subagent name="price update" status="error" task="Update prices from the supplier's sheet." result="The sheet has no price column." />
+			</SubagentGroup>
 		</div>
 	</DemoBlock>
 </template>
