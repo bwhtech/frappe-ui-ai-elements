@@ -72,6 +72,8 @@ const sources = computed(() =>
 const groups = computed(() => groupParts(props.message.parts));
 /** Pages the reply's tools returned; links to them show as citation chips. */
 const citations = computed(() => collectCitations(props.message));
+/** What [1], [2] and so on in the reply refer to: research models cite their sources by place in the list. */
+const citedUrls = computed(() => props.message.parts.filter((part) => part.type === "source-url").map((part) => part.url));
 /** Approval ids still waiting on the person; two or more get an "answer all" bar. */
 const pendingApprovals = computed(() =>
 	props.message.parts.filter(waitsOnConfirmation).map((part) => (part as Extract<ToolMessagePart, { state: "approval-requested" }>).approval.id),
@@ -231,6 +233,7 @@ function isStreamingText(part: Part) {
 				:content="group.part.text"
 				:parse-incomplete="isStreamingText(group.part)"
 				:citations="citations"
+				:cited-urls="citedUrls"
 				:aria-busy="isStreamingText(group.part) || undefined"
 			/>
 		</template>

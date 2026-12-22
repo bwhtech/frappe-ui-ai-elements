@@ -13,16 +13,20 @@ import MermaidBlock from "./MermaidBlock.vue";
  *
  * With `citations` (collect.ts), a link to one of those pages gets a small raised number,
  * and hovering, focusing or tapping it opens a card with the page or pages it cites.
+ * `citedUrls` are the pages the text cites as [1], [2] and so on, in that order.
  */
-const props = withDefaults(defineProps<{ content: string; parseIncomplete?: boolean; size?: "sm" | "base"; citations?: CitationIndex }>(), {
-	parseIncomplete: true,
-	size: "base",
-});
+const props = withDefaults(
+	defineProps<{ content: string; parseIncomplete?: boolean; size?: "sm" | "base"; citations?: CitationIndex; citedUrls?: string[] }>(),
+	{
+		parseIncomplete: true,
+		size: "base",
+	},
+);
 
 const renderer = new MarkdownRenderer();
 const blocks = computed(() =>
 	renderer
-		.render(props.content, props.parseIncomplete)
+		.render(props.content, props.parseIncomplete, props.citedUrls)
 		.map((block) => (block.kind === "html" && props.citations?.size ? { ...block, html: markCitations(block.html) } : block)),
 );
 
