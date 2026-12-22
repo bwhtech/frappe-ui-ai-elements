@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useCopy } from "../utils/useCopy";
+import { CodeBlockCopyButton } from "../code-block";
 import { Trace, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger, TraceIcon, TraceLine, TraceTitle } from "../trace";
 import { parseStack, type StackFrame } from "./parse";
 
@@ -14,7 +14,6 @@ const emit = defineEmits<{ select: [path: string, line?: number, column?: number
 const parsed = computed(() => parseStack(props.trace));
 const ownFrames = computed(() => parsed.value.frames.filter((frame) => !frame.external));
 const externalFrames = computed(() => parsed.value.frames.filter((frame) => frame.external));
-const { copied, copy } = useCopy();
 
 function openFrame(frame: StackFrame) {
 	if (frame.file) emit("select", frame.file, frame.line, frame.column);
@@ -34,14 +33,7 @@ function openFrame(frame: StackFrame) {
 			</div>
 			<TraceCollapsibleContent>
 				<div class="relative flex flex-col gap-2 rounded-4 border border-outline-gray-1 bg-surface-gray-1 p-3 font-mono text-xs">
-					<button
-						type="button"
-						class="absolute right-2 top-2 text-ink-gray-5 hover:text-ink-gray-8"
-						:aria-label="copied ? 'Copied' : 'Copy stack trace'"
-						@click="copy(trace)"
-					>
-						<span :class="[copied ? 'lucide-check' : 'lucide-copy', 'block size-3.5']" aria-hidden="true" />
-					</button>
+					<div class="absolute right-1.5 top-1.5"><CodeBlockCopyButton :value="trace" /></div>
 					<p class="pr-6 text-ink-red-6">{{ parsed.error }}</p>
 					<ol class="flex flex-col gap-0.5">
 						<li v-for="(frame, index) in ownFrames" :key="index" class="break-all text-ink-gray-8">

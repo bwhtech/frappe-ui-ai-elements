@@ -20,7 +20,7 @@ async function onClick() {
 			:icon="copied ? 'lucide-check' : 'lucide-copy'"
 			:aria-label="copied ? 'Copied' : 'Copy'"
 			:data-copied="copied || undefined"
-			class="[[data-slot=code-block]>[data-slot=code-block-actions]_&]:bg-surface-base [[data-slot=code-block]>[data-slot=code-block-actions]_&]:shadow-sm"
+			class="touch-target [[data-slot=code-block]>[data-slot=code-block-actions]_&]:bg-surface-base [[data-slot=code-block]>[data-slot=code-block-actions]_&]:shadow-sm"
 			@click="onClick"
 		/>
 		<span aria-live="polite" class="sr-only">{{ copied ? "Copied" : "" }}</span>
