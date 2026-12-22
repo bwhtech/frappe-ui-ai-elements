@@ -15,7 +15,7 @@ export interface ContextUsage {
  */
 const props = defineProps<{ usedTokens: number; maxTokens: number; usage?: ContextUsage; modelId?: string }>();
 
-const percent = computed(() => Math.min(100, Math.round((props.usedTokens / props.maxTokens) * 100)));
+const percent = computed(() => (props.maxTokens > 0 ? Math.min(100, Math.round((props.usedTokens / props.maxTokens) * 100)) : 0));
 const rows = computed(() =>
 	[
 		["Input", props.usage?.inputTokens],
