@@ -3,19 +3,25 @@ import { ref } from "vue";
 import {
 	Bubble,
 	BubbleContent,
+	ConversationSkeleton,
+	Image,
 	Message,
 	MessageAction,
 	MessageActions,
 	MessageAvatar,
 	MessageContent,
 	MessageCopyAction,
+	MessageEdit,
 	MessageHeader,
 	Response,
 } from "frappe-ui-ai-elements";
 import DemoBlock from "../DemoBlock.vue";
-import { replyMarkdown, richReplyCitations, richReplyMarkdown } from "../fixtures";
+import { posterUrl, replyMarkdown, richReplyCitations, richReplyMarkdown } from "../fixtures";
 
 const liked = ref<boolean | null>(null);
+const editing = ref(false);
+const asked = ref("Make a poster for the weekend food drive.");
+const draft = ref("");
 const longWord = "Pneumonoultramicroscopicsilicovolcanoconiosis-and-a-very-long-unbroken-url-https://example.org/a/b/c/d/e/f/g/h";
 </script>
 
@@ -47,6 +53,40 @@ const longWord = "Pneumonoultramicroscopicsilicovolcanoconiosis-and-a-very-long-
 				</MessageContent>
 			</Message>
 			<Message from="user">
+				<MessageContent bare>
+					<MessageEdit
+						v-if="editing"
+						v-model="draft"
+						@submit="
+							asked = $event;
+							editing = false;
+						"
+						@cancel="editing = false"
+					/>
+					<template v-else>
+						<Bubble align="end" variant="muted"><BubbleContent>{{ asked }}</BubbleContent></Bubble>
+						<MessageActions class="self-end">
+							<MessageAction
+								label="Edit"
+								icon="lucide-pencil"
+								@click="
+									draft = asked;
+									editing = true;
+								"
+							/>
+							<MessageCopyAction :value="asked" />
+						</MessageActions>
+					</template>
+				</MessageContent>
+			</Message>
+			<Message from="assistant">
+				<MessageContent>
+					<Image :src="posterUrl" alt="Poster for the weekend food drive" name="food-drive-poster.svg" media-type="image/svg+xml" :width="480" :height="300" />
+					<Image alt="Poster for the weekend food drive" state="loading" :width="480" :height="120" />
+					<Image alt="Poster for the weekend food drive" state="error" error-text="The image service did not answer. Try again." />
+				</MessageContent>
+			</Message>
+			<Message from="user">
 				<MessageAvatar name="Asha Rao" />
 				<MessageContent bare>
 					<MessageHeader>Asha · 5:42 PM</MessageHeader>
@@ -58,6 +98,7 @@ const longWord = "Pneumonoultramicroscopicsilicovolcanoconiosis-and-a-very-long-
 					<BubbleContent>{{ v }} bubble</BubbleContent>
 				</Bubble>
 			</div>
+			<ConversationSkeleton />
 		</div>
 	</DemoBlock>
 </template>

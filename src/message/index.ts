@@ -6,5 +6,6 @@ export { default as MessageActions } from "./MessageActions.vue";
 export { default as MessageFooter } from "./MessageActions.vue";
 export { default as MessageAction } from "./MessageAction.vue";
 export { default as MessageCopyAction } from "./MessageCopyAction.vue";
+export { default as MessageEdit } from "./MessageEdit.vue";
 export type { MessageRole } from "./context";
 export { default as MessageParts } from "./MessageParts.vue";

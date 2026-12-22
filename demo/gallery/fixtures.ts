@@ -239,3 +239,10 @@ export const richReplyCitations = new Map([
 		},
 	],
 ]);
+
+const poster = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" font-family="Inter, sans-serif">
+<rect width="480" height="300" fill="#14532d"/><circle cx="390" cy="80" r="46" fill="#facc15"/>
+<path d="M0 230q120-60 240 0t240 0v70H0z" fill="#22c55e"/>
+<text x="36" y="110" font-size="40" font-weight="700" fill="#fff">Food drive</text>
+<text x="36" y="148" font-size="20" fill="#dcfce7">Saturday, 9 AM, Town Hall</text></svg>`;
+export const posterUrl = `data:image/svg+xml,${encodeURIComponent(poster)}`;
