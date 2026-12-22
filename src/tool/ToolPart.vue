@@ -17,7 +17,7 @@ import { parseShowInDeskInput, parseShowInDeskOutput, SHOW_IN_DESK_TOOL } from "
 import { ASK_USER_TOOL, parseAskUserInput, parseAskUserOutput, type AskUserOutput } from "../questionnaire/ask-user";
 import ToolQuestionnaire from "../questionnaire/ToolQuestionnaire.vue";
 import { useToolLabels } from "./labels";
-import { useToolRenderers } from "./renderers";
+import { useApprovalTools, useToolRenderers } from "./renderers";
 import { getToolName, type ToolMessagePart } from "./state";
 import Tool from "./Tool.vue";
 import ToolContent from "./ToolContent.vue";
@@ -47,6 +47,7 @@ const emit = defineEmits<{
 
 const name = computed(() => getToolName(props.part));
 const renderers = useToolRenderers();
+const approvalTools = useApprovalTools();
 // The app's own name for the tool, such as a connector's "Linear · Create issue" (labels.ts).
 const labels = useToolLabels();
 const label = computed(() => labels(name.value, props.part));
@@ -54,6 +55,13 @@ const label = computed(() => labels(name.value, props.part));
 const shownInput = computed(() => (label.value?.input !== undefined ? label.value.input : props.part.input));
 const custom = computed(() => renderers[name.value]);
 const needsAnswer = computed(() => props.part.state === "approval-requested" && !props.part.approval.isAutomatic);
+const customAsks = computed(() => needsAnswer.value && approvalTools.has(name.value));
+// Only while it asks: a drawing that never emits these would get them as stray attributes.
+const customAnswers = computed(() => {
+	if (!customAsks.value || props.part.state !== "approval-requested") return {};
+	const { id } = props.part.approval;
+	return { approve: () => emit("approve", id), deny: () => emit("deny", id) };
+});
 const approved = computed(() => props.part.approval?.approved);
 const preliminary = computed(() => props.part.state === "output-available" && !!props.part.preliminary);
 // ask_user: questions once the input is complete; answers once the output is in.
@@ -105,7 +113,7 @@ function answer(output: AskUserOutput) {
 
 <template>
 	<ToolConfirmation
-		v-if="needsAnswer && part.state === 'approval-requested'"
+		v-if="needsAnswer && !customAsks && part.state === 'approval-requested'"
 		:key="part.toolCallId"
 		:tool-name="name"
 		:approval-id="part.approval.id"
@@ -116,7 +124,7 @@ function answer(output: AskUserOutput) {
 		@approve="emit('approve', part.approval.id)"
 		@deny="emit('deny', part.approval.id)"
 	/>
-	<component :is="custom" v-else-if="custom" :part="part" :streaming="streaming" />
+	<component :is="custom" v-else-if="custom" :part="part" :streaming="streaming" v-on="customAnswers" />
 	<ToolQuestionnaire
 		v-else-if="questions && (part.state === 'input-available' || answers)"
 		:key="part.toolCallId"
