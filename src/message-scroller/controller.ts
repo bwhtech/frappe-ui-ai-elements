@@ -12,6 +12,7 @@ type Mode =
 const EPSILON = 0.5;
 const AUTOSCROLL_CLEAR_DELAY = 400;
 const USER_SCROLL_KEYS = new Set(["ArrowDown", "ArrowUp", "End", "Home", "PageDown", "PageUp", " "]);
+const SCROLLING_OVERFLOW = new Set(["auto", "scroll"]);
 
 /**
  * Owns scroll position for a chat transcript: follows the live end while the
@@ -135,11 +136,12 @@ export class MessageScrollerController {
 	}
 
 	onWheel(event: WheelEvent) {
+		if (this.insideNestedScroller(event.target)) return;
 		if (event.deltaY < 0 || this.mode === "anchored-to-message") this.releaseToReader();
 	}
 
-	onTouchMove() {
-		this.releaseToReader();
+	onTouchMove(event: TouchEvent) {
+		if (!this.insideNestedScroller(event.target)) this.releaseToReader();
 	}
 
 	onKeydown(event: KeyboardEvent) {
@@ -316,6 +318,17 @@ export class MessageScrollerController {
 		return this.mode === "anchored-to-message" || top < this.lastScrollTop;
 	}
 
+	/**
+	 * A gesture over a scroller inside the transcript, like a tall code block or a wide table,
+	 * scrolls that first. If it reaches the viewport after all, `onScroll` sees the viewport move.
+	 */
+	private insideNestedScroller(target: EventTarget | null) {
+		for (let element = target instanceof Element ? target : null; element && element !== this.viewport; element = element.parentElement) {
+			if (scrollsOnItsOwn(element)) return true;
+		}
+		return false;
+	}
+
 	private commitState() {
 		const viewport = this.viewport;
 		if (!viewport) return;
@@ -395,6 +408,14 @@ function prefersReducedMotion() {
 function isEditable(target: EventTarget | null) {
 	if (!(target instanceof HTMLElement)) return false;
 	return target.isContentEditable || target.matches("input, textarea, select");
+}
+
+function scrollsOnItsOwn(element: Element) {
+	const { overflowX, overflowY } = getComputedStyle(element);
+	return (
+		(SCROLLING_OVERFLOW.has(overflowY) && element.scrollHeight > element.clientHeight) ||
+		(SCROLLING_OVERFLOW.has(overflowX) && element.scrollWidth > element.clientWidth)
+	);
 }
 
 function isScrollAnchor(element: HTMLElement) {
