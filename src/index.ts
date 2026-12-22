@@ -8,6 +8,7 @@ export * from "./code-block";
 export * from "./marker";
 export * from "./shimmer";
 export * from "./attachment";
+export * from "./image";
 
 // Elements
 export * from "./conversation";

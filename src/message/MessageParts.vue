@@ -6,6 +6,7 @@ import { useViewOnClick } from "../attachment/viewer";
 import Bubble from "../bubble/Bubble.vue";
 import BubbleContent from "../bubble/BubbleContent.vue";
 import ConfirmationBatch from "../confirmation/ConfirmationBatch.vue";
+import Image from "../image/Image.vue";
 import { collectCitations } from "../inline-citation/collect";
 import ReasoningPart from "../reasoning/ReasoningPart.vue";
 import { UPDATE_PLAN_TOOL, type ProposePlanOutput, type UpdatePlanInput } from "../plan/build-plan";
@@ -242,8 +243,10 @@ function isStreamingText(part: Part) {
 		</template>
 		<div v-else-if="group.kind === 'files'" data-slot="message-files" class="flex max-w-[85%] flex-wrap gap-2 group-data-[align=end]/message:justify-end">
 			<template v-for="file in group.parts" :key="partKey(file)">
+				<!-- A picture in the reply is the answer, so it shows whole; one the person attached is a thumbnail. -->
+				<Image v-if="isImage(file) && role !== 'user'" :src="file.url" :alt="file.filename ?? 'Image'" :name="file.filename" :media-type="file.mediaType" />
 				<a
-					v-if="isImage(file)"
+					v-else-if="isImage(file)"
 					:href="file.url"
 					target="_blank"
 					rel="noreferrer noopener"
