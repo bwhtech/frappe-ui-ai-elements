@@ -48,6 +48,9 @@ jobs:
       - name: Check format, lint and types
         run: npm run check
 
+      - name: Run the unit tests
+        run: npm test
+
       - name: Build the library
         run: npm run build
 

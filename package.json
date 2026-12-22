@@ -53,8 +53,9 @@
 		"lint": "oxlint",
 		"fmt": "oxfmt",
 		"fmt:check": "oxfmt --check",
+		"test": "vitest run",
 		"check": "npm run fmt:check && npm run lint && npm run typecheck",
-		"prepublishOnly": "npm run check && npm run build",
+		"prepublishOnly": "npm run check && npm test && npm run build",
 		"release": "npm run check && bumpp --commit \"Release v%s\" --tag \"v%s\""
 	},
 	"dependencies": {
@@ -66,16 +67,19 @@
 	},
 	"devDependencies": {
 		"@vitejs/plugin-vue": "^6.0.10",
+		"@vue/test-utils": "^2.6.0",
 		"ai": "^7.0.150",
 		"autoprefixer": "^10.6.1",
 		"bumpp": "^12.3.0",
 		"frappe-ui": "^1.1.0",
+		"jsdom": "^31.3.0",
 		"oxfmt": "^0.78.0",
 		"oxlint": "^1.93.0",
 		"postcss": "^8.5.31",
 		"tailwindcss": "^3.4.19",
 		"typescript": "^7.0.2",
 		"vite": "^8.3.5",
+		"vitest": "^5.1.2",
 		"vue": "^3.5.44",
 		"vue-router": "^4.6.4",
 		"vue-tsc": "^3.3.13"

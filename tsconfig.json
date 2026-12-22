@@ -4,5 +4,5 @@
 		"types": ["vite/client"],
 		"paths": { "frappe-ui-ai-elements": ["./src/index.ts"], "frappe-ui-ai-elements/*": ["./src/*"] }
 	},
-	"include": ["src/**/*.ts", "src/**/*.vue", "demo/**/*.ts", "demo/**/*.vue", "demo/env.d.ts"]
+	"include": ["src/**/*.ts", "src/**/*.vue", "demo/**/*.ts", "demo/**/*.vue", "demo/env.d.ts", "tests/**/*.ts"]
 }

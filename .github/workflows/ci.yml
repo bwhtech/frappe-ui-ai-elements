@@ -1,4 +1,4 @@
-# Checks every pull request and every push to main: format, lint, types, the library
+# Checks every pull request and every push to main: format, lint, types, unit tests, the library
 # build, the demo built against dist/, and the package contents.
 name: CI
 
@@ -35,6 +35,9 @@ jobs:
 
       - name: Check format, lint and types
         run: npm run check
+
+      - name: Run the unit tests
+        run: npm test
 
       - name: Build the library
         run: npm run build

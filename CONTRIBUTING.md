@@ -25,6 +25,7 @@ npm run dev
 | `npm run fmt`             | Formats every file with oxfmt.                                                                                                           |
 | `npm run lint`            | Lints with oxlint.                                                                                                                       |
 | `npm run typecheck`       | Type-checks the library and the demo.                                                                                                    |
+| `npm test`                | Runs the unit tests in `tests/`. CI and the release workflow run them too.                                                               |
 | `npm run build`           | Builds the library into `dist/`: one ES module for each source file, and type declarations in `dist/types/`.                             |
 | `npm run build:demo`      | Builds the demo into `demo-dist/`.                                                                                                       |
 | `npm run build:demo:dist` | Builds the demo against `dist/`, to check that the built package works in an app.                                                        |
@@ -36,7 +37,7 @@ frappe-ui ships `.vue` files that need the TypeScript 5 API, and TypeScript 7 do
 
 1. Make a branch from `main`.
 2. Make the change. If it changes how an element looks, check it in the gallery in light mode, dark mode and at phone width.
-3. Run `npm run fmt`, then `npm run check`.
+3. Run `npm run fmt`, then `npm run check` and `npm test`.
 4. Open a pull request. The pull request title becomes a line in the release notes, so write it for the people who use the package. For example, "Keep a wide formula inside the reply".
 
 For a change that people must act on, such as a removed prop, also add a line to `CHANGELOG.md`.
@@ -55,7 +56,7 @@ A release has two parts. You choose the version on your computer. GitHub Actions
 
 The command runs `npm run check`, sets the version in `package.json` and `package-lock.json`, commits "Release v1.0.1", tags `v1.0.1` and pushes both.
 
-The tag starts [the release workflow](.github/workflows/release.yml). It checks the code again, builds the package, publishes it to npm and creates a GitHub release. GitHub writes the release notes from the pull requests merged since the last release.
+The tag starts [the release workflow](.github/workflows/release.yml). It checks the code and runs the tests again, builds the package, publishes it to npm and creates a GitHub release. GitHub writes the release notes from the pull requests merged since the last release.
 
 ### How the workflow publishes
 
