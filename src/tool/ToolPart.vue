@@ -31,9 +31,10 @@ import ToolOutput from "./ToolOutput.vue";
  * Questionnaire (then its answers); a `show_in_desk` call renders as a DeskCard;
  * a `propose_plan` call renders as a plan card, and `update_plan` as one line per
  * item it ticked off; a tool the app draws itself (provideToolRenderers) renders
- * with its component; every other state is a Tool line.
+ * with its component; every other state is a Tool line. With `readonly`, a call that waits
+ * on the person is a line too, as nobody here can answer it.
  */
-const props = withDefaults(defineProps<{ part: ToolMessagePart; streaming?: boolean; icon?: string | Component }>(), { streaming: true });
+const props = withDefaults(defineProps<{ part: ToolMessagePart; streaming?: boolean; icon?: string | Component; readonly?: boolean }>(), { streaming: true });
 const emit = defineEmits<{
 	approve: [approvalId: string];
 	deny: [approvalId: string];
@@ -54,7 +55,8 @@ const label = computed(() => labels(name.value, props.part));
 // What the call shows as its input: the label's, for a tool that runs another tool.
 const shownInput = computed(() => (label.value?.input !== undefined ? label.value.input : props.part.input));
 const custom = computed(() => renderers[name.value]);
-const needsAnswer = computed(() => props.part.state === "approval-requested" && !props.part.approval.isAutomatic);
+const waits = computed(() => props.part.state === "approval-requested" && !props.part.approval.isAutomatic);
+const needsAnswer = computed(() => waits.value && !props.readonly);
 const customAsks = computed(() => needsAnswer.value && approvalTools.has(name.value));
 // Only while it asks: a drawing that never emits these would get them as stray attributes.
 const customAnswers = computed(() => {
@@ -67,7 +69,7 @@ const preliminary = computed(() => props.part.state === "output-available" && !!
 // ask_user: questions once the input is complete; answers once the output is in.
 const questions = computed(() => {
 	if (name.value !== ASK_USER_TOOL) return null;
-	if (props.part.state !== "input-available" && props.part.state !== "output-available") return null;
+	if (props.part.state !== "output-available" && (props.readonly || props.part.state !== "input-available")) return null;
 	return parseAskUserInput(props.part.input);
 });
 // show_in_desk: a card while the server checks the target, then with its address.
@@ -102,7 +104,7 @@ const answers = computed(() => (props.part.state === "output-available" ? (parse
 const askUserTitle = computed(() => {
 	if (name.value !== ASK_USER_TOOL) return undefined;
 	if (props.part.state === "input-streaming") return "Preparing questions";
-	if (props.part.state === "output-error") return "Questions not answered";
+	if (props.part.state === "output-error" || (props.readonly && props.part.state === "input-available")) return "Questions not answered";
 	return undefined;
 });
 
@@ -124,7 +126,7 @@ function answer(output: AskUserOutput) {
 		@approve="emit('approve', part.approval.id)"
 		@deny="emit('deny', part.approval.id)"
 	/>
-	<component :is="custom" v-else-if="custom" :part="part" :streaming="streaming" v-on="customAnswers" />
+	<component :is="custom" v-else-if="custom && !(readonly && waits)" :part="part" :streaming="streaming" v-on="customAnswers" />
 	<ToolQuestionnaire
 		v-else-if="questions && (part.state === 'input-available' || answers)"
 		:key="part.toolCallId"
@@ -140,7 +142,7 @@ function answer(output: AskUserOutput) {
 		:input="proposed.input"
 		:output="proposed.output"
 		:plan="proposed.plan"
-		:unanswered="proposed.unanswered"
+		:unanswered="proposed.unanswered || (readonly && !proposed.output)"
 		:streaming="streaming"
 		@decide="emit('decide', { toolCallId: part.toolCallId, output: $event })"
 	/>
