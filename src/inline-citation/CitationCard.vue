@@ -6,10 +6,10 @@ import type { CitationSource } from "./InlineCitation.vue";
  * The card for a citation in a reply (Response): the page's title, its site and an excerpt,
  * or a list of pages when one citation has several (`more`). One card per reply, placed above
  * the citation it belongs to, or below it near the top of the screen. It stays open while the
- * pointer is over it, so its links can be clicked.
+ * pointer or focus is in it, so its links can be clicked or tabbed to.
  */
-const props = defineProps<{ source: CitationSource; anchor: DOMRect; more?: CitationSource[] }>();
-const emit = defineEmits<{ enter: []; leave: [] }>();
+const props = defineProps<{ source: CitationSource; anchor: DOMRect; more?: CitationSource[]; id?: string }>();
+const emit = defineEmits<{ enter: []; leave: []; keydown: [event: KeyboardEvent] }>();
 
 const CARD_WIDTH = 288;
 const LIST_MAX_HEIGHT = 320;
@@ -42,13 +42,18 @@ function hostname(url: string) {
 <template>
 	<Teleport to="body">
 		<div
+			:id="id"
 			data-slot="citation-card"
-			role="tooltip"
+			role="group"
+			:aria-label="isList ? 'Sources' : 'Source'"
 			class="fixed z-50 flex max-w-[calc(100vw-1rem)] flex-col rounded-8 border border-outline-gray-2 bg-surface-elevation-2 shadow-lg"
 			:class="isList ? 'overflow-y-auto overscroll-contain p-1' : 'gap-1 px-3 py-2.5'"
 			:style="style"
 			@pointerenter="emit('enter')"
 			@pointerleave="emit('leave')"
+			@focusin="emit('enter')"
+			@focusout="emit('leave')"
+			@keydown="emit('keydown', $event)"
 		>
 			<template v-if="isList">
 				<a
