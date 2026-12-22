@@ -17,8 +17,8 @@ import Sources from "../sources/Sources.vue";
 import ToolGroup from "../tool/ToolGroup.vue";
 import ToolPart from "../tool/ToolPart.vue";
 import { useToolLabels } from "../tool/labels";
-import { useUnfoldableTools } from "../tool/renderers";
-import type { ToolMessagePart } from "../tool/state";
+import { useApprovalTools, useUnfoldableTools } from "../tool/renderers";
+import { getToolName, type ToolMessagePart } from "../tool/state";
 import { foldSteps, summarizeSteps, type WorkItem } from "../tool/work-group";
 import { useInBubble, useMessageRole } from "./context";
 
@@ -61,6 +61,7 @@ const role = useMessageRole();
 const inBubble = useInBubble();
 const viewOnClick = useViewOnClick();
 const customTools = useUnfoldableTools();
+const approvalTools = useApprovalTools();
 const labels = useToolLabels();
 const buildPlan = useBuildPlan();
 const sources = computed(() =>
@@ -73,20 +74,20 @@ const groups = computed(() => groupParts(props.message.parts));
 const citations = computed(() => collectCitations(props.message));
 /** Approval ids still waiting on the person; two or more get an "answer all" bar. */
 const pendingApprovals = computed(() =>
-	props.message.parts
-		.map((part) => (isStep(part) && part.type !== "reasoning" ? asTool(part) : undefined))
-		.filter((part) => part?.state === "approval-requested" && !part.approval.isAutomatic)
-		.map((part) => (part as Extract<ToolMessagePart, { state: "approval-requested" }>).approval.id),
+	props.message.parts.filter(waitsOnConfirmation).map((part) => (part as Extract<ToolMessagePart, { state: "approval-requested" }>).approval.id),
 );
-const firstPendingGroup = computed(() =>
-	groups.value.findIndex(
-		(group) => isStepsGroup(group) && group.parts.some((part) => isStep(part) && part.type !== "reasoning" && asTool(part).state === "approval-requested"),
-	),
-);
+const firstPendingGroup = computed(() => groups.value.findIndex((group) => isStepsGroup(group) && group.parts.some(waitsOnConfirmation)));
 const lastTextIndex = computed(() => props.message.parts.map((part) => part.type).lastIndexOf("text"));
 
 function isStep(part: Part) {
 	return part.type === "reasoning" || part.type === "dynamic-tool" || part.type.startsWith("tool-");
+}
+
+/** An approval the app draws itself is left out: its card may show or refuse what "Approve all" would skip. */
+function waitsOnConfirmation(part: Part) {
+	if (!isStep(part) || part.type === "reasoning") return false;
+	const tool = asTool(part);
+	return tool.state === "approval-requested" && !tool.approval.isAutomatic && !approvalTools.has(getToolName(tool));
 }
 
 function groupParts(parts: Part[]): Group[] {

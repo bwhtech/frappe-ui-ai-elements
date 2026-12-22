@@ -245,6 +245,12 @@ A call that waits for approval still shows the approval card first. A tool that 
 provideToolRenderers({ get_weather: WeatherLine }, { foldable: ["get_weather"] });
 ```
 
+To draw the approval card yourself too, name the tool in `approvals`. Your component then also gets the part in the `approval-requested` state. Emit `approve` or `deny` from it, and `MessageParts` emits the same event with the approval id. "Approve all" does not include this call, so the person answers it on your card:
+
+```ts
+provideToolRenderers({ create_event: EventCard }, { approvals: ["create_event"] });
+```
+
 ### Ask the person questions (`ask_user`)
 
 The agent can ask one or more questions with a tool that runs in the browser. Define the tool on the server without `execute`. `MessageParts` shows the call as a questionnaire and emits `answer` when the person submits. Give the answer to the AI SDK:
@@ -554,12 +560,12 @@ The components follow the frappe-ui [design philosophy](https://github.com/frapp
 
 Call these in a component above the messages. Each one changes how `MessageParts` and `ToolPart` render.
 
-| Function                                        | Use it to                                                         |
-| ----------------------------------------------- | ----------------------------------------------------------------- |
-| `provideToolLabels(labeler)`                    | Give tools your own names, approval questions and "Always allow". |
-| `provideToolRenderers(renderers, { foldable })` | Draw some tools with your own components.                         |
-| `provideFileViewer(viewer)`                     | Open files in your own viewer.                                    |
-| `provideBuildPlan(plan)`                        | Tick off plan items while the agent builds.                       |
+| Function                                                   | Use it to                                                         |
+| ---------------------------------------------------------- | ----------------------------------------------------------------- |
+| `provideToolLabels(labeler)`                               | Give tools your own names, approval questions and "Always allow". |
+| `provideToolRenderers(renderers, { foldable, approvals })` | Draw some tools with your own components.                         |
+| `provideFileViewer(viewer)`                                | Open files in your own viewer.                                    |
+| `provideBuildPlan(plan)`                                   | Tick off plan items while the agent builds.                       |
 
 ### Helpers
 
