@@ -9,11 +9,16 @@ export type MarkdownBlock = { key: string; kind: "html"; html: string } | { key:
 export class MarkdownRenderer {
 	// Finished blocks never change while a reply streams, so cache their HTML by source.
 	private cache = new Map<string, string>();
+	private links = "";
 
 	render(markdown: string, repairIncomplete: boolean): MarkdownBlock[] {
 		const source = repairIncomplete ? repairMarkdown(markdown) : markdown;
 		// Options given here replace the instance's defaults, which hold the maths extensions.
 		const tokens = marked.lexer(source, { ...marked.defaults, gfm: true });
+		// A `[1]: https://…` definition usually streams in after the text that uses it.
+		const links = JSON.stringify(tokens.links);
+		if (links !== this.links) this.cache.clear();
+		this.links = links;
 		const blocks = tokens.filter((token) => token.type !== "space").map((token, index) => this.toBlock(token, index, tokens.links));
 		// A fence still streaming was closed by repairMarkdown: its code is not whole yet.
 		const last = blocks.at(-1);
