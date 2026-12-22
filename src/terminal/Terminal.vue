@@ -5,7 +5,8 @@ import { Trace, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigg
 
 /**
  * A command and its output. Opens once output arrives while it runs, and keeps
- * the output scrolled to the end while it streams. A non-zero exit code is an error.
+ * the output scrolled to the end while it streams, unless the reader scrolls up in it.
+ * Closes when the command ends, unless the person opened it. A non-zero exit code is an error.
  */
 const props = withDefaults(defineProps<{ command: string; output?: string; isStreaming?: boolean; exitCode?: number }>(), {
 	output: "",
@@ -26,12 +27,19 @@ watch(
 	() => props.output,
 	() => {
 		if (!props.isStreaming) return;
-		nextTick(() => {
-			const pre = content.value?.querySelector("pre");
-			if (pre) pre.scrollTop = pre.scrollHeight;
-		});
+		const pre = content.value?.querySelector("pre");
+		// This runs before the new output is drawn, so it sees where the reader left the scroll.
+		if (pre && pre.scrollHeight - pre.scrollTop - pre.clientHeight > 1) return;
+		nextTick(scrollToEnd);
 	},
 );
+// Opened, or shown again, while the command runs: start at the newest line.
+watch(content, () => props.isStreaming && scrollToEnd(), { flush: "post" });
+
+function scrollToEnd() {
+	const pre = content.value?.querySelector("pre");
+	if (pre) pre.scrollTop = pre.scrollHeight;
+}
 </script>
 
 <template>
