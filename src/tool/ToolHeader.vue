@@ -27,8 +27,8 @@ const context = computed(() => ({ streaming: props.streaming, approved: props.ap
 const status = computed(() => getToolStatus(props.state, context.value));
 const label = computed(() => props.title ?? getToolTitle(props.state, humanizeToolName(props.toolName ?? "tool"), context.value));
 const badge = computed(() => getStatusBadge(props.state, context.value));
-// "Done" needs no badge, and a failed step's title and icon already say it failed.
-const showsBadge = computed(() => props.showBadge && badge.value.label !== "Done" && badge.value.label !== "Error");
+// "Done" needs no badge, a failed step's title and icon already say it failed, and a running step's title shimmers.
+const showsBadge = computed(() => props.showBadge && status.value !== "running" && badge.value.label !== "Done" && badge.value.label !== "Error");
 const iconName = computed(() => (status.value === "error" ? "lucide-circle-x" : (props.icon ?? getToolIcon(props.toolName ?? ""))));
 </script>
 
