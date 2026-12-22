@@ -50,7 +50,8 @@ function choose(node: FileTreeNode) {
 			</template>
 			<template #item-suffix="{ node }">
 				<span v-if="node.change" :class="['ml-auto pr-1 text-xs-medium', changeClass[node.change as keyof typeof changeClass]]">
-					{{ changeLetter[node.change as keyof typeof changeLetter] }}
+					<span aria-hidden="true">{{ changeLetter[node.change as keyof typeof changeLetter] }}</span>
+					<span class="sr-only">{{ node.change }}</span>
 				</span>
 			</template>
 		</Tree>

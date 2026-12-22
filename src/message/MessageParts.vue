@@ -225,7 +225,14 @@ function isStreamingText(part: Part) {
 			<Bubble v-else-if="role === 'user'" align="end" variant="muted">
 				<BubbleContent class="whitespace-pre-wrap">{{ group.part.text }}</BubbleContent>
 			</Bubble>
-			<Response v-else :content="group.part.text" :parse-incomplete="isStreamingText(group.part)" :citations="citations" />
+			<!-- Busy while it streams, so a screen reader can wait for the text instead of reading each chunk. -->
+			<Response
+				v-else
+				:content="group.part.text"
+				:parse-incomplete="isStreamingText(group.part)"
+				:citations="citations"
+				:aria-busy="isStreamingText(group.part) || undefined"
+			/>
 		</template>
 		<div v-else-if="group.kind === 'files'" data-slot="message-files" class="flex max-w-[85%] flex-wrap gap-2 group-data-[align=end]/message:justify-end">
 			<template v-for="file in group.parts" :key="partKey(file)">
