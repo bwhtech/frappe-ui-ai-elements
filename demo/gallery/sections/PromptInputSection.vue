@@ -9,6 +9,7 @@ import {
 	PromptInputFooter,
 	PromptInputHeader,
 	PromptInputQueue,
+	PromptInputSpeechButton,
 	PromptInputSubmit,
 	PromptInputTextarea,
 	PromptInputTools,
@@ -23,6 +24,12 @@ const queued = ref([
 ]);
 const queueText = ref("");
 const steered = ref("");
+
+/** Stands in for the app's own speech service. */
+async function transcribe() {
+	await new Promise((resolve) => setTimeout(resolve, 800));
+	return "Add twenty bags of rice for Saturday";
+}
 
 function queueMessage(text: string) {
 	queued.value.push({ id: crypto.randomUUID(), text, files: 0 });
@@ -77,6 +84,7 @@ const efforts = [
 								:usage="{ inputTokens: 41000, outputTokens: 7200 }"
 								model-id="anthropic/claude-sonnet-5.5"
 							/>
+							<PromptInputSpeechButton v-if="status === 'ready'" :transcribe="transcribe" />
 							<PromptInputSubmit />
 						</div>
 					</PromptInputFooter>
