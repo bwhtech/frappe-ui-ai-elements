@@ -32,6 +32,8 @@ const props = withDefaults(
 	defineProps<{
 		message: UIMessage;
 		streaming?: boolean;
+		/** Draws the message for someone who cannot answer, such as on a shared page: no approvals, questions or plan buttons. It hides controls, not data. */
+		readonly?: boolean;
 		/** How long the model thought for a reasoning part, in seconds. Without it, the time is measured while the part streams on the page. */
 		reasoningDuration?: (part: ReasoningUIPart) => number | undefined;
 	}>(),
@@ -190,7 +192,7 @@ function isStreamingText(part: Part) {
 <template>
 	<template v-for="(group, index) in groups" :key="groupKey(group)">
 		<ConfirmationBatch
-			v-if="index === firstPendingGroup && pendingApprovals.length > 1"
+			v-if="!readonly && index === firstPendingGroup && pendingApprovals.length > 1"
 			:count="pendingApprovals.length"
 			:disabled="streaming"
 			@approve="answerAll(true)"
@@ -214,6 +216,7 @@ function isStreamingText(part: Part) {
 					v-else
 					:part="asTool(item.part)"
 					:streaming="streaming"
+					:readonly="readonly"
 					@approve="emit('approve', $event)"
 					@deny="emit('deny', $event)"
 					@answer="emit('answer', $event)"
