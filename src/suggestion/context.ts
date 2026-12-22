@@ -1,6 +1,6 @@
 import { computed, inject, provide, type ComputedRef, type InjectionKey } from "vue";
 
-export type SuggestionsLayout = "scroll" | "wrap" | "stack";
+export type SuggestionsLayout = "scroll" | "wrap" | "responsive" | "stack";
 
 const key: InjectionKey<ComputedRef<SuggestionsLayout>> = Symbol("Suggestions");
 
