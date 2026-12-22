@@ -11,12 +11,14 @@ export class MarkdownRenderer {
 	private cache = new Map<string, string>();
 	private links = "";
 
-	render(markdown: string, repairIncomplete: boolean): MarkdownBlock[] {
+	/** With `citedUrls`, a marker like [3] becomes a link to the third page. */
+	render(markdown: string, repairIncomplete: boolean, citedUrls: string[] = []): MarkdownBlock[] {
 		const source = repairIncomplete ? repairMarkdown(markdown) : markdown;
 		// Options given here replace the instance's defaults, which hold the maths extensions.
+		citedPages = citedUrls;
 		const tokens = marked.lexer(source, { ...marked.defaults, gfm: true });
 		// A `[1]: https://…` definition usually streams in after the text that uses it.
-		const links = JSON.stringify(tokens.links);
+		const links = JSON.stringify([tokens.links, citedUrls]);
 		if (links !== this.links) this.cache.clear();
 		this.links = links;
 		const blocks = tokens.filter((token) => token.type !== "space").map((token, index) => this.toBlock(token, index, tokens.links));
@@ -105,8 +107,24 @@ const inlineMath: TokenizerAndRendererExtension = {
 	renderer: (token) => tex(token.text, token.display),
 };
 
+/** The pages the text being lexed cites by number: `marked` gives an extension no way to pass them in. */
+let citedPages: string[] = [];
+
+/** [3] as the third cited page. A marker that is a link already, or has no page, stays text; so does one in code. */
+const citationMarker: TokenizerAndRendererExtension = {
+	name: "citationMarker",
+	level: "inline",
+	start: (src) => src.match(/\[\d{1,3}\]/)?.index,
+	tokenizer(src) {
+		const match = /^\[(\d{1,3})\](?!\()/.exec(src);
+		const url = match && !this.lexer.state.inLink && citedPages[Number(match[1]) - 1];
+		if (url) return { type: "citationMarker", raw: match[0], text: match[0], url };
+	},
+	renderer: (token) => `<a href="${token.url.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}">${token.text}</a>`,
+};
+
 /** Private instances, so the maths rules and the link hook do not change the app's own marked and DOMPurify. */
-const marked = new Marked({ extensions: [blockMath, inlineMath] });
+const marked = new Marked({ extensions: [blockMath, inlineMath, citationMarker] });
 const purify = DOMPurify();
 
 /** KaTeX's HTML for the eye and MathML for screen readers. Maths that does not parse shows its source as plain text. */
