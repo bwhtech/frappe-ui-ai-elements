@@ -10,6 +10,6 @@ defineProps<{ text: string; streaming?: boolean; duration?: number }>();
 <template>
 	<Reasoning :is-streaming="streaming" :duration="duration">
 		<ReasoningTrigger />
-		<ReasoningContent v-if="text" :content="text" />
+		<ReasoningContent v-if="text" :content="text" :streaming="streaming" />
 	</Reasoning>
 </template>

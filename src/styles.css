@@ -309,6 +309,23 @@
 [data-slot="response"] :is(p, li, blockquote, h1, h2, h3, h4, h5, h6) {
 	overflow-wrap: anywhere;
 }
+/* Newly streamed words fade in on the compositor without shifting text the person is reading. */
+@keyframes ai-stream-word-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+[data-slot="response"] [data-stream-word] {
+	animation: ai-stream-word-in 180ms var(--ease-out-strong) both;
+}
+@media (prefers-reduced-motion: reduce) {
+	[data-slot="response"] [data-stream-word] {
+		animation: none;
+	}
+}
 [data-slot="response-table"] {
 	max-width: 100%;
 	margin: 0.75rem 0;
