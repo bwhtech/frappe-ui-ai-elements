@@ -185,6 +185,7 @@ export const entries: Entry[] = [
 			segment("variant", "Variant", ["compound", "tool"]),
 			text("title", "Title", "Create the Volunteer DocType with 4 fields?"),
 			text("details", "Details", "Nothing runs until you approve."),
+			bool("reaches", "Tool: sends mail", true),
 		],
 		demo: ConfirmationDemo,
 	},

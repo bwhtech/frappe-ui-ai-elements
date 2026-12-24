@@ -34,3 +34,11 @@ Then call it from a report.`,
 - [x] DocType created
 - [ ] Web form`,
 };
+
+/** A call that reaches people and sites its title does not name. */
+export const mail = {
+	title: "Weekly volunteer update",
+	to: ["priya.nair@example.com", "Arjun Mehta <arjun.mehta@example.com>"],
+	bcc: "archive@example.net",
+	body: "Hello all,\n\nThe rota is at https://rota.example.org/december?group=kitchen&view=week. Please pay the $25.00 deposit by Friday.",
+};
