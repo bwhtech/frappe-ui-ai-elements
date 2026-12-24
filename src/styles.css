@@ -572,3 +572,27 @@
 		animation: suggestion-fade-in 200ms var(--ease-out-strong) backwards;
 	}
 }
+
+/* VersionSwitcher: the number rolls the way the person steps. The old one leaves faster, out of the layout. */
+.version-roll-enter-active {
+	transition: transform 220ms var(--ease-out-strong);
+}
+.version-roll-leave-active {
+	position: absolute;
+	inset-inline-start: 0;
+	transition: transform 140ms var(--ease-out-strong);
+}
+[data-roll="up"] > .version-roll-enter-from,
+[data-roll="down"] > .version-roll-leave-to {
+	transform: translateY(100%);
+}
+[data-roll="down"] > .version-roll-enter-from,
+[data-roll="up"] > .version-roll-leave-to {
+	transform: translateY(-100%);
+}
+@media (prefers-reduced-motion: reduce) {
+	.version-roll-enter-active,
+	.version-roll-leave-active {
+		transition: none;
+	}
+}

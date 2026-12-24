@@ -460,6 +460,25 @@ const citations = computed(() => collectCitations(message));
 <Response :content="text" :citations="citations" />
 ```
 
+### Show where a link goes before it opens
+
+A link that the model wrote can carry private data out in its address, or name one site and go to another. Wrap the messages in `LinkCheck`. A click on a link that you do not trust opens a card with its site and full address.
+
+```vue
+<LinkCheck :trusted="(address) => known.has(citationKey(address))">
+	<MessageParts v-for="message in messages" :key="message.id" :message="message" />
+</LinkCheck>
+```
+
+Trust full addresses, such as the pages in `collectCitations(message)`, not sites. Links to your own app always open. For a button that opens an address, call `useLinkCheck().open(address, button)` in a component inside `LinkCheck`.
+
+### Compare two versions of a document
+
+```vue
+<VersionSwitcher v-model="version" :count="versions.length" />
+<Diff v-if="version > 1" :before="versions[version - 2]" :after="versions[version - 1]" prose />
+```
+
 ### Load older messages
 
 For a long thread, load the last page first, and load more when the reader reaches the top. Use the MessageScroller parts, which emit `reach-start`. The row that the reader sees stays in place when rows load above it.
@@ -568,6 +587,9 @@ The components follow the frappe-ui [design philosophy](https://github.com/frapp
 | **TestResults**                       | `suites: { name, tests: { name, status, duration?, error? }[] }[]`, `isStreaming`, `duration`                                                                                                                                                                                                                                                                                                                                                                                           | The output of a test tool                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | **Subagent**                          | `name`, `status`, `task`, `model`, `tools`, `result`, `duration`, `defaultOpen`, `v-model:open`                                                                                                                                                                                                                                                                                                                                                                                         | A subagent call with its nested tool lines                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | **SubagentGroup**                     | `statuses: (running \| done \| error)[]`, `v-model:open`                                                                                                                                                                                                                                                                                                                                                                                                                                | Subagents that ran side by side, under one line such as "Ran 3 agents". Put the `Subagent`s in the slot. It is open while one of them runs.                                                                                                                                                                                                                                                                                                                   |
+| **LinkCheck**                         | `trusted(address)`; the messages go in the default slot. Exposes `open(address, anchor)`, as `useLinkCheck()` does for a component inside it.                                                                                                                                                                                                                                                                                                                                           | Shows where a link goes before it opens. Wrap the messages in it.                                                                                                                                                                                                                                                                                                                                                                                             |
+| **Diff**                              | `before`, `after`, `context = 2`, `prose`                                                                                                                                                                                                                                                                                                                                                                                                                                               | What changed between two versions of a text, line by line, with the changed words marked. Long unchanged stretches fold.                                                                                                                                                                                                                                                                                                                                      |
+| **VersionSwitcher**                   | `v-model` (from 1), `count`, `label = "Version"`, `compact`                                                                                                                                                                                                                                                                                                                                                                                                                             | Steps through the versions of a document, or of a reply after a retry. Hidden when there is only one.                                                                                                                                                                                                                                                                                                                                                         |
 
 ### Providers
 
@@ -590,6 +612,7 @@ Call these in a component above the messages. Each one changes how `MessageParts
 | `formatToolInput`, `formatToolOutput`, `summarizeToolInput` | Readable input and output. `formatToolOutput` unwraps MCP `content[].text`.                   |
 | `toolInputFacts(input, shown)`                              | The recipients, links, email addresses and amounts in a call's input                          |
 | `addressParts(address)`, `revealHidden(text)`               | An address split at its site, and text with its hidden characters written as codes            |
+| `diffLines(before, after)`, `countChanges(rows)`            | The rows that `Diff` shows, and how many lines they add and remove                            |
 | `MarkdownRenderer`, `repairMarkdown`                        | The renderer that `Response` uses, and the function that closes streamed syntax               |
 
 ## Differences from shadcn

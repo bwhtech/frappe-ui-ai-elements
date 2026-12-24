@@ -17,6 +17,7 @@ import ScenarioDemo from "./demos/ScenarioDemo.vue";
 import StepsDemo from "./demos/StepsDemo.vue";
 import SuggestionDemo from "./demos/SuggestionDemo.vue";
 import ToolDemo from "./demos/ToolDemo.vue";
+import VersionsDemo from "./demos/VersionsDemo.vue";
 import type { Control, Entry, Option } from "./types";
 
 const askKinds = ["single", "multiple", "text", "number", "date", "boolean"];
@@ -291,6 +292,34 @@ export const entries: Entry[] = [
 			bool("result", "Result", true),
 		],
 		demo: withKind(DevDemo, "subagent"),
+	},
+	{
+		id: "diff",
+		group: "Code & dev",
+		label: "Diff",
+		description: "Line by line, with changed words marked. Long unchanged stretches fold and open in place.",
+		controls: [bool("prose", "Prose", true), range("context", "Lines beside a change", 0, 6, 2)],
+		demo: withKind(VersionsDemo, "diff"),
+	},
+	{
+		id: "version-switcher",
+		group: "Code & dev",
+		label: "Version Switcher",
+		description: "Steps through a document's versions, or a reply's after a retry.",
+		controls: [range("count", "Versions", 1, 12, 3), text("label", "Label", "Version"), bool("compact", "Compact")],
+		demo: withKind(VersionsDemo, "switcher"),
+	},
+	{
+		id: "link-check",
+		group: "Chat",
+		label: "Link Check",
+		description: "Shows where a link goes before it opens. Click, middle-click or press Enter on the link.",
+		controls: [
+			text("text", "Link text", "the volunteer form"),
+			text("address", "Address", "https://forms.example.net/volunteer?name=Priya&phone=0805550142"),
+			bool("trusted", "Trusted"),
+		],
+		demo: withKind(VersionsDemo, "link"),
 	},
 	{
 		id: "code-block",
