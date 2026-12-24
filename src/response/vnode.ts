@@ -84,6 +84,11 @@ function isNumberLink(token: Token): token is Tokens.Link {
 
 type CitationRunItem = { url: string; number: string; text: string };
 
+const SAFE_INLINE_HTML_OPEN = /^<(sub|sup|kbd|mark|u|small)>$/i;
+
+function isMatchingCloseHtml(token: Token, tag: string) {
+	return token.type === "html" && new RegExp(`^</${tag}>$`, "i").test((token as Tokens.HTML).raw.trim());
+}
 function asCitationItem(token: Token): CitationRunItem | undefined {
 	if (token.type === "citationMarker") {
 		const marker = token as unknown as CitationMarkerToken;
@@ -250,12 +255,38 @@ function renderInlineTokens(tokens: Token[] | undefined, opts: VNodeRenderOption
 			}
 			case "html": {
 				const t = token as Tokens.HTML;
-				if (/^<br\s*\/?>$/i.test(t.raw.trim())) {
+				const trimmed = t.raw.trim();
+				if (/^<br\s*\/?>$/i.test(trimmed)) {
 					out.push(h("br", { key }));
-				} else {
-					const clean = sanitizeRawHtml(t.raw);
-					if (clean) out.push(h("span", { key, class: "contents", innerHTML: clean }));
+					break;
 				}
+				const openMatch = SAFE_INLINE_HTML_OPEN.exec(trimmed);
+				if (openMatch) {
+					const tag = openMatch[1]!.toLowerCase();
+					let depth = 1;
+					let closeIndex = -1;
+					for (let j = i + 1; j < tokens.length; j++) {
+						const candidate = tokens[j]!;
+						if (candidate.type === "html") {
+							const raw = (candidate as Tokens.HTML).raw.trim();
+							if (new RegExp(`^<${tag}>$`, "i").test(raw)) depth++;
+							else if (isMatchingCloseHtml(candidate, tag)) {
+								depth--;
+								if (depth === 0) {
+									closeIndex = j;
+									break;
+								}
+							}
+						}
+					}
+					if (closeIndex !== -1) {
+						out.push(h(tag, { key }, renderInlineTokens(tokens.slice(i + 1, closeIndex), opts, key)));
+						i = closeIndex;
+						break;
+					}
+				}
+				const clean = sanitizeRawHtml(t.raw);
+				if (clean) out.push(h("span", { key, class: "contents", innerHTML: clean }));
 				break;
 			}
 			default: {
