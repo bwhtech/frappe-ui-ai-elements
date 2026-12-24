@@ -115,6 +115,8 @@ export class MessageScrollerController {
 	onScroll() {
 		const viewport = this.viewport;
 		if (!viewport) return;
+		// Safari may report the position a shorter reply cut off before the resize does.
+		if (this.cutShort()) this.holdPosition();
 		const scrolledUp = viewport.scrollTop < this.lastScrollTop - EPSILON;
 		// Scrollbar drags, find-in-page and focus moves send no wheel or key event; this catches them.
 		const movedAway = this.movedAwayFromTarget(viewport.scrollTop);
@@ -126,7 +128,8 @@ export class MessageScrollerController {
 		if (movedAway) this.releaseToReader();
 		if (this.autoscrolling.value) return this.commitState();
 		if (this.mode === "following-bottom" && scrolledUp) this.mode = "free-scrolling";
-		else if (this.mode === "free-scrolling" && atEnd && this.options().autoScroll) {
+		// The spacer under a short reply is not the live end: following from there would drop it and jump.
+		else if (this.mode === "free-scrolling" && atEnd && this.spacerHeight === 0 && this.options().autoScroll) {
 			this.mode = "following-bottom";
 			this.scrollTarget = null;
 		}
@@ -170,6 +173,7 @@ export class MessageScrollerController {
 		this.resizeObserver = new ResizeObserver(() => {
 			// Reach the end before this frame paints, or it shows the old position for a frame.
 			if (this.mode === "following-bottom" && this.options().autoScroll) this.scrollToEnd({ behavior: "auto" });
+			else if (this.mode === "free-scrolling" && this.spacerHeight > 0) this.holdPosition();
 			this.schedule(() => this.handleResize());
 		});
 		this.resizeObserver.observe(this.viewport);
@@ -280,6 +284,21 @@ export class MessageScrollerController {
 		if (this.spacerHeight === 0 || !this.viewport) return;
 		const needed = this.viewport.scrollTop + this.viewport.clientHeight - this.contentBottom();
 		this.setSpacerHeight(Math.max(0, Math.min(this.spacerHeight, needed)));
+	}
+
+	/** The browser lowered the position because the content above the spacer got shorter; a reader's scroll up leaves room below. */
+	private cutShort() {
+		const viewport = this.viewport!;
+		if (this.mode !== "free-scrolling" || this.spacerHeight === 0 || viewport.scrollTop >= this.lastScrollTop - EPSILON) return false;
+		return viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 1;
+	}
+
+	/** Resizes the tail spacer so the reader's position stays reachable when a short reply gets shorter. */
+	private holdPosition() {
+		const viewport = this.viewport!;
+		const top = this.lastScrollTop;
+		this.setSpacerHeight(Math.max(0, top + viewport.clientHeight - this.contentBottom()));
+		if (viewport.scrollTop < top) viewport.scrollTop = top;
 	}
 
 	private capturePrependAnchor() {
