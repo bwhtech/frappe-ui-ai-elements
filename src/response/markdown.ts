@@ -5,6 +5,10 @@ import { Marked, type TokenizerAndRendererExtension, type Token, type Tokens, ty
 
 export type MarkdownBlock = { key: string; kind: "html"; html: string } | { key: string; kind: "code"; code: string; language: string; complete: boolean };
 
+export type MarkdownTokenBlock =
+	| { key: string; kind: "token"; raw: string; token: Token }
+	| { key: string; kind: "code"; raw: string; code: string; language: string; complete: boolean };
+
 /** Turns markdown into blocks; fenced code becomes its own block so it can render as a CodeBlock. */
 export class MarkdownRenderer {
 	// Finished blocks never change while a reply streams, so cache their HTML by source.
@@ -16,12 +20,12 @@ export class MarkdownRenderer {
 		const source = repairIncomplete ? repairMarkdown(markdown) : markdown;
 		// Options given here replace the instance's defaults, which hold the maths extensions.
 		citedPages = citedUrls;
-		const tokens = marked.lexer(source, { ...marked.defaults, gfm: true });
+		const tokens = marked.lexer(source, { ...marked.defaults, gfm: true, breaks: true });
 		// A `[1]: https://…` definition usually streams in after the text that uses it.
 		const links = JSON.stringify([tokens.links, citedUrls]);
 		if (links !== this.links) this.cache.clear();
 		this.links = links;
-		const blocks = tokens.filter((token) => token.type !== "space").map((token, index) => this.toBlock(token, index, tokens.links));
+		const blocks = tokens.filter((token) => token.type !== "space" && token.type !== "def").map((token, index) => this.toBlock(token, index, tokens.links));
 		// A fence still streaming was closed by repairMarkdown: its code is not whole yet.
 		const last = blocks.at(-1);
 		if (last?.kind === "code" && repairIncomplete && hasOpenFence(markdown)) last.complete = false;
@@ -31,7 +35,7 @@ export class MarkdownRenderer {
 	private toBlock(token: Token, index: number, links: TokensList["links"]): MarkdownBlock {
 		if (token.type === "code") {
 			const code = token as Tokens.Code;
-			return { key: `${index}-code`, kind: "code", code: code.text, language: (code.lang ?? "").split(/\s/)[0], complete: true };
+			return { key: `${index}-code`, kind: "code", code: code.text, language: (code.lang ?? "").split(/\s/)[0] ?? "", complete: true };
 		}
 		return { key: `${index}-${token.type}`, kind: "html", html: this.html(token, links) };
 	}
@@ -48,6 +52,37 @@ export class MarkdownRenderer {
 		this.cache.set(token.raw, html);
 		return html;
 	}
+}
+
+/** Lexes markdown into AST blocks for VNode rendering, preserving the exact math/citation/table rules. */
+export function lexMarkdown(markdown: string, repairIncomplete: boolean, citedUrls: string[] = []): { blocks: MarkdownTokenBlock[]; linksKey: string } {
+	const source = repairIncomplete ? repairMarkdown(markdown) : markdown;
+	citedPages = citedUrls;
+	const tokens = marked.lexer(source, { ...marked.defaults, gfm: true, breaks: true });
+	const linksKey = JSON.stringify([tokens.links, citedUrls]);
+	const blocks: MarkdownTokenBlock[] = [];
+	let index = 0;
+	for (const token of tokens) {
+		if (token.type === "space" || token.type === "def") continue;
+		if (token.type === "code") {
+			const code = token as Tokens.Code;
+			blocks.push({
+				key: `${index}-code`,
+				kind: "code",
+				raw: code.raw,
+				code: code.text,
+				language: (code.lang ?? "").split(/\s/)[0] ?? "",
+				complete: true,
+			});
+		} else {
+			if (token.type === "table") alignNumbers(token as Tokens.Table);
+			blocks.push({ key: `${index}-${token.type}`, kind: "token", raw: token.raw, token });
+		}
+		index++;
+	}
+	const last = blocks.at(-1);
+	if (last?.kind === "code" && repairIncomplete && hasOpenFence(markdown)) last.complete = false;
+	return { blocks, linksKey };
 }
 
 /** An amount, a count or a percentage, such as 857.14, -3, 1,200, $5, ₹10,000 or 12%. */
@@ -81,9 +116,9 @@ const blockMath: TokenizerAndRendererExtension = {
 	start: (src) => src.match(/^ {0,3}(?:\$\$|\\\[)/m)?.index,
 	tokenizer(src) {
 		const match = /^ {0,3}(?:\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\])[ \t]*(?:\n+|$)/.exec(src);
-		if (match) return { type: "blockMath", raw: match[0], text: (match[1] ?? match[2]).trim() };
+		if (match) return { type: "blockMath", raw: match[0], text: (match[1] ?? match[2] ?? "").trim() };
 	},
-	renderer: (token) => `<div data-slot="math-block">${tex(token.text, true)}</div>`,
+	renderer: (token) => `<div data-slot="math-block">${renderTex(token.text, true)}</div>`,
 };
 
 const INLINE_MATH: [RegExp, boolean][] = [
@@ -101,10 +136,10 @@ const inlineMath: TokenizerAndRendererExtension = {
 	tokenizer(src) {
 		for (const [pattern, display] of INLINE_MATH) {
 			const match = pattern.exec(src);
-			if (match) return { type: "inlineMath", raw: match[0], text: match[1].trim(), display };
+			if (match) return { type: "inlineMath", raw: match[0], text: (match[1] ?? "").trim(), display };
 		}
 	},
-	renderer: (token) => tex(token.text, token.display),
+	renderer: (token) => renderTex(token.text, Boolean(token.display)),
 };
 
 /** The pages the text being lexed cites by number: `marked` gives an extension no way to pass them in. */
@@ -118,7 +153,7 @@ const citationMarker: TokenizerAndRendererExtension = {
 	tokenizer(src) {
 		const match = /^\[(\d{1,3})\](?!\()/.exec(src);
 		const url = match && !this.lexer.state.inLink && citedPages[Number(match[1]) - 1];
-		if (url) return { type: "citationMarker", raw: match[0], text: match[0], url };
+		if (url && match) return { type: "citationMarker", raw: match[0], text: match[0], url, number: match[1] };
 	},
 	renderer: (token) => `<a href="${token.url.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}">${token.text}</a>`,
 };
@@ -127,9 +162,22 @@ const citationMarker: TokenizerAndRendererExtension = {
 const marked = new Marked({ extensions: [blockMath, inlineMath, citationMarker] });
 const purify = DOMPurify();
 
+const texCache = new Map<string, string>();
+
 /** KaTeX's HTML for the eye and MathML for screen readers. Maths that does not parse shows its source as plain text. */
-function tex(source: string, displayMode: boolean) {
-	return renderToString(source, { displayMode, throwOnError: false, errorColor: "inherit", strict: "ignore", output: "htmlAndMathml" });
+export function renderTex(source: string, displayMode: boolean) {
+	const key = `${displayMode ? "D" : "I"}:${source}`;
+	const cached = texCache.get(key);
+	if (cached !== undefined) return cached;
+	const html = renderToString(source, { displayMode, throwOnError: false, errorColor: "inherit", strict: "ignore", output: "htmlAndMathml" });
+	if (texCache.size > 300) texCache.clear();
+	texCache.set(key, html);
+	return html;
+}
+
+/** Sanitizes the rare raw HTML token in assistant markdown so scripts and event handlers are stripped. */
+export function sanitizeRawHtml(raw: string) {
+	return purify.sanitize(raw, { ADD_ATTR: ["target"] });
 }
 
 /**
@@ -137,7 +185,7 @@ function tex(source: string, displayMode: boolean) {
  * finished one: an open code fence, bold or inline code, and a link whose URL
  * has not arrived yet.
  */
-export function repairMarkdown(text: string) {
+export function repairMarkdown(text: string): string {
 	if (hasOpenFence(text)) return `${text}\n\`\`\``;
 
 	// Display maths still being written waits until it is whole, rather than show its source.

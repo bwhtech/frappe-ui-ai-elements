@@ -236,6 +236,7 @@ function isStreamingText(part: Part) {
 				v-else
 				:content="group.part.text"
 				:parse-incomplete="isStreamingText(group.part)"
+				:streaming="isStreamingText(group.part)"
 				:citations="citations"
 				:cited-urls="citedUrls"
 				:aria-busy="isStreamingText(group.part) || undefined"
