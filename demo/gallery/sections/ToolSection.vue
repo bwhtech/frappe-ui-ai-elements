@@ -8,6 +8,7 @@ import {
 	ConfirmationRejected,
 	ConfirmationRequest,
 	ConfirmationTitle,
+	ToolConfirmation,
 	Tool,
 	ToolContent,
 	ToolGroup,
@@ -17,6 +18,7 @@ import {
 	ToolPart,
 	summarizeSteps,
 } from "frappe-ui-ai-elements";
+import { mail } from "../../playground/demos/samples";
 import DemoBlock from "../DemoBlock.vue";
 import { longJsonOutput, toolStates } from "../fixtures";
 
@@ -59,6 +61,15 @@ const folded = ["output-available", "output-error", "input-available"].map((labe
 				<ToolOutput :output="longJsonOutput" />
 			</ToolContent>
 		</Tool>
+	</DemoBlock>
+
+	<DemoBlock
+		id="tool-confirmation"
+		title="Tool confirmation"
+		part="approval-requested"
+		description="The ready-made card. Who the call reaches and what it spends show before the buttons, in full, even when the call's title leaves them out."
+	>
+		<ToolConfirmation tool-name="send_mail" :input="mail" @approve="answer = 'approved'" @deny="answer = 'denied'" />
 	</DemoBlock>
 
 	<DemoBlock id="confirmation" title="Confirmation" part="approval-requested" description="Request, accepted and rejected states of the compound Confirmation.">

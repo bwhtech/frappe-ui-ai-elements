@@ -35,3 +35,6 @@ export * from "./stack-trace";
 export * from "./test-results";
 export * from "./subagent";
 export * from "./desk-card";
+export * from "./link-check";
+export * from "./diff";
+export * from "./version-switcher";

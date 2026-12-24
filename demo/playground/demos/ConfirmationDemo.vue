@@ -13,6 +13,7 @@ import {
 } from "frappe-ui-ai-elements";
 import { useLog } from "../log";
 import type { Values } from "../types";
+import { mail } from "./samples";
 import { hugeJson, worst as w } from "../worst";
 
 const props = defineProps<{ v: Values; worst: boolean }>();
@@ -38,8 +39,8 @@ function respond(approved: boolean) {
 		<template v-if="v.variant === 'tool'">
 			<ToolConfirmation
 				v-if="answer === null"
-				:tool-name="worst ? w.toolName : 'create_document'"
-				:input="worst ? hugeJson(10) : { doctype: 'Volunteer', fields: 4 }"
+				:tool-name="worst ? w.toolName : v.reaches ? 'send_mail' : 'create_document'"
+				:input="worst ? hugeJson(10) : v.reaches ? mail : { doctype: 'Volunteer', fields: 4 }"
 				:reason="details || undefined"
 				@approve="respond(true)"
 				@deny="respond(false)"

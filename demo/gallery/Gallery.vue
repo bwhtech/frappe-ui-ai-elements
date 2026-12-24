@@ -14,6 +14,7 @@ import CodeSection from "./sections/CodeSection.vue";
 import StepsSection from "./sections/StepsSection.vue";
 import DevSection from "./sections/DevSection.vue";
 import MetaSection from "./sections/MetaSection.vue";
+import VersionsSection from "./sections/VersionsSection.vue";
 
 const { resolvedColorScheme, toggleColorScheme } = useColorScheme();
 
@@ -28,6 +29,7 @@ const nav = [
 	["reasoning", "Reasoning"],
 	["feedback", "Shimmer, Loader, Suggestion"],
 	["code-block", "Code Block"],
+	["diff", "Diff, Versions, Link Check"],
 	["steps", "Task, Plan, Queue, Chain of Thought"],
 	["dev", "Terminal, Stack Trace, Tests, Files, Subagent"],
 	["meta", "Sources, Citation, Context, Model, Checkpoint"],
@@ -73,6 +75,7 @@ const nav = [
 					<ReasoningSection />
 					<FeedbackSection />
 					<CodeSection />
+					<VersionsSection />
 					<StepsSection />
 					<DevSection />
 					<MetaSection />
