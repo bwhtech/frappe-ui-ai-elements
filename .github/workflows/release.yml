@@ -1,19 +1,23 @@
-# Publishes to npm when a version tag is pushed. `npm run release` makes the tag (bumpp).
+# Auto-releases to npm on pushes to main, and also publishes manual v* tags (`npm run release`)
+# for major versions and prereleases.
 #
 # npm trusted publishing gives the job a short-lived token through OIDC, so no npm token is
 # stored in GitHub. On npmjs.com, the package's trusted publisher names this file:
-# release.yml. See CONTRIBUTING.md.
+# release.yml, with an empty environment. See CONTRIBUTING.md.
 name: Release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
 
 permissions: {}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: release
+  cancel-in-progress: false
 
 jobs:
   publish:
@@ -21,10 +25,15 @@ jobs:
     permissions:
       contents: read # to check out the repo
       id-token: write # for npm trusted publishing
+    outputs:
+      should_release: ${{ steps.plan.outputs.should_release }}
+      mode: ${{ steps.plan.outputs.mode }}
+      version: ${{ steps.plan.outputs.version }}
     steps:
       - name: Check out repo
         uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up Node.js
@@ -34,30 +43,77 @@ jobs:
           registry-url: https://registry.npmjs.org
           package-manager-cache: false # never use a cache in a release build
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Check that the tag matches package.json
+      - name: Determine release version
+        id: plan
         run: |
-          version="$(node -p 'require("./package.json").version')"
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::The tag is $GITHUB_REF_NAME, but package.json has version $version."
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            version="$(node -p 'require("./package.json").version')"
+            if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+              echo "::error::The tag is $GITHUB_REF_NAME, but package.json has version $version."
+              exit 1
+            fi
+            {
+              echo "should_release=true"
+              echo "mode=tag"
+              echo "version=$version"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ -n "$(git tag --points-at HEAD 'v*')" ] || git log -1 --pretty=%s | grep -qE '^Release v[0-9]'; then
+            echo "HEAD is already tagged or a release commit. Skipping."
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          plan_json="$(node scripts/next-version.mjs)"
+          echo "$plan_json"
+          bump="$(printf '%s' "$plan_json" | node -e 'const d = JSON.parse(require("node:fs").readFileSync(0, "utf8")); console.log(d.bump);')"
+          version="$(printf '%s' "$plan_json" | node -e 'const d = JSON.parse(require("node:fs").readFileSync(0, "utf8")); console.log(d.version ?? "");')"
+
+          if [ "$bump" = "breaking" ]; then
+            echo "::error::Breaking change detected. Run 'npm run release' locally for a major release."
             exit 1
           fi
 
+          if [ "$bump" = "none" ]; then
+            echo "No releasable commits since the last tag. Skipping."
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          {
+            echo "should_release=true"
+            echo "mode=auto"
+            echo "version=$version"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        if: steps.plan.outputs.should_release == 'true'
+        run: npm ci
+
+      - name: Bump version for build
+        if: steps.plan.outputs.should_release == 'true' && steps.plan.outputs.mode == 'auto'
+        run: npm version "${{ steps.plan.outputs.version }}" --no-git-tag-version
+
       - name: Check format, lint and types
+        if: steps.plan.outputs.should_release == 'true'
         run: npm run check
 
       - name: Run the unit tests
+        if: steps.plan.outputs.should_release == 'true'
         run: npm test
 
       - name: Build the library
+        if: steps.plan.outputs.should_release == 'true'
         run: npm run build
 
       - name: Build the demo against dist/
+        if: steps.plan.outputs.should_release == 'true'
         run: npm run build:demo:dist
 
       - name: Publish to npm
+        if: steps.plan.outputs.should_release == 'true'
         run: |
           name="$(node -p 'require("./package.json").name')"
           version="$(node -p 'require("./package.json").version')"
@@ -72,17 +128,85 @@ jobs:
             *) npm publish --ignore-scripts ;;
           esac
 
-  github-release:
+  finalize:
     needs: publish
+    if: needs.publish.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     permissions:
-      contents: write # to create the GitHub release
+      contents: write # to push the version bump, tag, GitHub release and develop back-merge
+    env:
+      VERSION: ${{ needs.publish.outputs.version }}
+      MODE: ${{ needs.publish.outputs.mode }}
     steps:
+      - name: Check out repo
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        if: needs.publish.outputs.mode == 'auto'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Commit version bump and push tag
+        if: needs.publish.outputs.mode == 'auto'
+        run: |
+          tag="v$VERSION"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "Tag $tag already exists."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          npm version "$VERSION" --no-git-tag-version
+          git add package.json package-lock.json
+          git commit -m "Release $tag"
+          git tag -a "$tag" -m "Release $tag"
+          git push origin "refs/tags/$tag"
+          if ! git push origin HEAD:main; then
+            git fetch origin main
+            git merge --no-edit origin/main
+            git push origin HEAD:main
+          fi
+
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          tag="v$VERSION"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "GitHub release $tag already exists."
+            exit 0
+          fi
           prerelease=""
-          case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease" ;; esac
+          case "$tag" in *-*) prerelease="--prerelease" ;; esac
           # GitHub writes the notes from the pull requests merged since the last release.
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes $prerelease
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes $prerelease
+
+      - name: Sync main back into develop
+        run: |
+          case "$VERSION" in
+            *-*) exit 0 ;;
+          esac
+          if ! git ls-remote --exit-code --heads origin develop >/dev/null 2>&1; then
+            exit 0
+          fi
+          git fetch origin main develop
+          if ! git merge-base --is-ancestor "v$VERSION" origin/main; then
+            exit 0
+          fi
+          if git merge-base --is-ancestor origin/main origin/develop; then
+            echo "develop already includes main."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B develop origin/develop
+          if git merge --no-edit origin/main; then
+            git push origin develop
+          else
+            git merge --abort || true
+            echo "::warning::Could not merge main back into develop automatically. Merge main into develop manually."
+          fi

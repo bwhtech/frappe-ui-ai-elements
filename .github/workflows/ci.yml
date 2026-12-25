@@ -1,11 +1,12 @@
-# Checks every pull request and every push to main: format, lint, types, unit tests, the library
-# build, the demo built against dist/, and the package contents.
+# Checks every pull request and every push to develop or main: format, lint, types, unit tests, the
+# library build, the demo built against dist/, and the package contents.
 name: CI
 
 on:
   pull_request:
   push:
     branches:
+      - develop
       - main
 
 permissions:
