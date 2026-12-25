@@ -133,7 +133,7 @@ jobs:
     if: needs.publish.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     permissions:
-      contents: write # to push the version bump, tag, GitHub release and develop back-merge
+      contents: write # to push the version bump, tag and GitHub release
     env:
       VERSION: ${{ needs.publish.outputs.version }}
       MODE: ${{ needs.publish.outputs.mode }}
@@ -184,29 +184,3 @@ jobs:
           case "$tag" in *-*) prerelease="--prerelease" ;; esac
           # GitHub writes the notes from the pull requests merged since the last release.
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes $prerelease
-
-      - name: Sync main back into develop
-        run: |
-          case "$VERSION" in
-            *-*) exit 0 ;;
-          esac
-          if ! git ls-remote --exit-code --heads origin develop >/dev/null 2>&1; then
-            exit 0
-          fi
-          git fetch origin main develop
-          if ! git merge-base --is-ancestor "v$VERSION" origin/main; then
-            exit 0
-          fi
-          if git merge-base --is-ancestor origin/main origin/develop; then
-            echo "develop already includes main."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B develop origin/develop
-          if git merge --no-edit origin/main; then
-            git push origin develop
-          else
-            git merge --abort || true
-            echo "::warning::Could not merge main back into develop automatically. Merge main into develop manually."
-          fi
