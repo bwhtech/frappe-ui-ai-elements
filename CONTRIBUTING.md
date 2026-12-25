@@ -55,7 +55,7 @@ Pull requests land on `develop`, where CI runs without publishing. Backporting a
 
 ### Normal release (backport to `main`)
 
-1. Add the `backport main` label to a pull request targeting `develop` (before or after merging).
+1. Add the `backport main` label to a pull request targeting `develop` before merging it. (If it was already merged without the label, comment `/backport` on the pull request or run the Backport workflow manually with the PR number.)
 2. When the pull request is merged into `develop`, [the backport workflow](.github/workflows/backport.yml) cherry-picks its commits onto `main` and opens a backport pull request (`<title> (backport #N)`). If a cherry-pick conflicts, it comments on the original pull request with the manual cherry-pick steps.
 3. Merge the backport pull request into `main`.
 
