@@ -1,37 +1,43 @@
 # Cherry-picks PRs merged into develop onto main when they carry the "backport main" label,
 # and opens a backport PR against main. Merging that PR triggers release.yml to publish to npm.
+#
+# Uses push on develop (instead of pull_request_target, which GitHub restricts on public repos),
+# plus /backport comments by maintainers and manual workflow_dispatch for already-merged PRs.
 name: Backport
 
 on:
-  pull_request_target:
+  push:
+    branches:
+      - develop
+  issue_comment:
     types:
-      - closed
-      - labeled
+      - created
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Merged develop pull request number to backport to main"
+        required: true
+        type: string
 
 permissions: {}
-
-concurrency:
-  group: backport-main-${{ github.event.pull_request.number }}
-  cancel-in-progress: false
 
 jobs:
   backport:
     if: >-
-      github.event.pull_request.merged == true &&
-      github.event.pull_request.base.ref == 'develop' &&
-      contains(github.event.pull_request.labels.*.name, 'backport main') &&
-      (github.event.action == 'closed' || github.event.label.name == 'backport main')
+      github.event_name != 'issue_comment' || (
+        github.event.issue.pull_request != null &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
+        startsWith(github.event.comment.body, '/backport')
+      )
     runs-on: ubuntu-latest
     permissions:
       contents: write # to push the backport branch
       pull-requests: write # to open the backport PR or comment on conflicts
     env:
       GH_TOKEN: ${{ secrets.BACKPORT_TOKEN || github.token }}
-      PR_NUMBER: ${{ github.event.pull_request.number }}
-      PR_TITLE: ${{ github.event.pull_request.title }}
-      PR_COMMIT_COUNT: ${{ github.event.pull_request.commits }}
-      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
-      BACKPORT_BRANCH: backport/main-${{ github.event.pull_request.number }}
+      EVENT_NAME: ${{ github.event_name }}
+      ISSUE_NUMBER: ${{ github.event.issue.number }}
+      INPUT_PR_NUMBER: ${{ inputs.pr_number }}
     steps:
       - name: Check out repo
         uses: actions/checkout@v7
@@ -42,37 +48,86 @@ jobs:
 
       - name: Backport commits to main
         run: |
-          existing="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BACKPORT_BRANCH" --state all --json url --jq '.[0].url // empty')"
+          git fetch origin develop main
+
+          pr_number=""
+          if [ "$EVENT_NAME" = "push" ]; then
+            pr_number="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '[.[] | select(.base.ref == "develop" and .merged_at != null)] | .[0].number // empty')"
+            if [ -z "$pr_number" ]; then
+              subject="$(git log -1 --format=%s "$GITHUB_SHA")"
+              if printf '%s' "$subject" | grep -qE '^Merge pull request #[0-9]+ '; then
+                pr_number="$(printf '%s' "$subject" | sed -E 's/^Merge pull request #([0-9]+) .*/\1/')"
+              elif printf '%s' "$subject" | grep -qE '\(#[0-9]+\)$'; then
+                pr_number="$(printf '%s' "$subject" | sed -E 's/.*\(#([0-9]+)\)$/\1/')"
+              fi
+            fi
+            if [ -z "$pr_number" ]; then
+              echo "Push $GITHUB_SHA is not associated with a merged develop PR. Skipping."
+              exit 0
+            fi
+          elif [ "$EVENT_NAME" = "issue_comment" ]; then
+            pr_number="$ISSUE_NUMBER"
+          else
+            pr_number="$INPUT_PR_NUMBER"
+          fi
+
+          pr_json="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr_number")"
+          merged="$(printf '%s' "$pr_json" | jq -r '.merged')"
+          base_ref="$(printf '%s' "$pr_json" | jq -r '.base.ref')"
+          has_label="$(printf '%s' "$pr_json" | jq -r '[.labels[].name] | index("backport main") != null')"
+          pr_title="$(printf '%s' "$pr_json" | jq -r '.title')"
+          pr_commit_count="$(printf '%s' "$pr_json" | jq -r '.commits')"
+          merge_sha="$(printf '%s' "$pr_json" | jq -r '.merge_commit_sha')"
+
+          if [ "$merged" != "true" ] || [ "$base_ref" != "develop" ]; then
+            if [ "$EVENT_NAME" = "push" ]; then
+              echo "PR #$pr_number is not a merged develop PR. Skipping."
+              exit 0
+            fi
+            echo "::error::PR #$pr_number must be merged into develop before backporting."
+            exit 1
+          fi
+
+          if [ "$EVENT_NAME" = "push" ] && [ "$has_label" != "true" ]; then
+            echo "PR #$pr_number does not have the 'backport main' label. Skipping."
+            exit 0
+          fi
+
+          if [ "$has_label" != "true" ]; then
+            gh pr edit "$pr_number" --repo "$GITHUB_REPOSITORY" --add-label "backport main"
+          fi
+
+          backport_branch="backport/main-$pr_number"
+          existing="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$backport_branch" --state all --json url --jq '.[0].url // empty')"
           if [ -n "$existing" ]; then
             echo "Backport PR already exists: $existing"
             exit 0
           fi
 
-          git fetch origin develop main
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          parents="$(git rev-list --parents -n 1 "$MERGE_SHA" | awk '{print NF - 1}')"
+          parents="$(git rev-list --parents -n 1 "$merge_sha" | awk '{print NF - 1}')"
           if [ "$parents" -ge 2 ]; then
-            mapfile -t commits < <(git rev-list --reverse --no-merges "${MERGE_SHA}^1..${MERGE_SHA}^2")
-          elif [ "$PR_COMMIT_COUNT" -gt 1 ]; then
-            merge_subject="$(git log -1 --format=%s "$MERGE_SHA")"
-            last_pr_subject="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/commits" --jq '.[-1].commit.message | split("\n")[0]')"
-            if [ "$merge_subject" = "$last_pr_subject" ] && ! printf '%s' "$merge_subject" | grep -qE "\(#${PR_NUMBER}\)$"; then
-              mapfile -t commits < <(git rev-list --reverse "${MERGE_SHA}~${PR_COMMIT_COUNT}..${MERGE_SHA}")
+            mapfile -t commits < <(git rev-list --reverse --no-merges "${merge_sha}^1..${merge_sha}^2")
+          elif [ "$pr_commit_count" -gt 1 ]; then
+            merge_subject="$(git log -1 --format=%s "$merge_sha")"
+            last_pr_subject="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr_number/commits" --jq '.[-1].commit.message | split("\n")[0]')"
+            if [ "$merge_subject" = "$last_pr_subject" ] && ! printf '%s' "$merge_subject" | grep -qE "\(#${pr_number}\)$"; then
+              mapfile -t commits < <(git rev-list --reverse "${merge_sha}~${pr_commit_count}..${merge_sha}")
             else
-              commits=("$MERGE_SHA")
+              commits=("$merge_sha")
             fi
           else
-            commits=("$MERGE_SHA")
+            commits=("$merge_sha")
           fi
 
           if [ "${#commits[@]}" -eq 0 ]; then
-            echo "::error::No commits found to backport for PR #$PR_NUMBER."
+            echo "::error::No commits found to backport for PR #$pr_number."
             exit 1
           fi
 
-          git checkout -B "$BACKPORT_BRANCH" origin/main
+          git checkout -B "$backport_branch" origin/main
 
           failed=""
           for sha in "${commits[@]}"; do
@@ -85,15 +140,15 @@ jobs:
 
           if [ -n "$failed" ]; then
             commit_list="${commits[*]}"
-            gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body "$(cat <<EOF
-          Could not cherry-pick #${PR_NUMBER} onto \`main\` cleanly (conflict at \`${failed:0:7}\`).
+            gh pr comment "$pr_number" --repo "$GITHUB_REPOSITORY" --body "$(cat <<EOF
+          Could not cherry-pick #${pr_number} onto \`main\` cleanly (conflict at \`${failed:0:7}\`).
 
           To backport manually:
           \`\`\`bash
           git fetch origin main develop
-          git switch -c ${BACKPORT_BRANCH} origin/main
+          git switch -c ${backport_branch} origin/main
           git cherry-pick -x ${commit_list}
-          git push -u origin ${BACKPORT_BRANCH}
+          git push -u origin ${backport_branch}
           \`\`\`
           EOF
           )"
@@ -101,10 +156,10 @@ jobs:
             exit 1
           fi
 
-          git push -u origin "$BACKPORT_BRANCH"
+          git push -u origin "$backport_branch"
           gh pr create \
             --repo "$GITHUB_REPOSITORY" \
             --base main \
-            --head "$BACKPORT_BRANCH" \
-            --title "${PR_TITLE} (backport #${PR_NUMBER})" \
-            --body "Backports #${PR_NUMBER} to \`main\`."
+            --head "$backport_branch" \
+            --title "${pr_title} (backport #${pr_number})" \
+            --body "Backports #${pr_number} to \`main\`."
