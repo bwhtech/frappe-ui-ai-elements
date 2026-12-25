@@ -40,7 +40,7 @@ frappe-ui ships `.vue` files that need the TypeScript 5 API, and TypeScript 7 do
 3. Run `npm run fmt`, then `npm run check` and `npm test`.
 4. Open a pull request against `develop`. The pull request title becomes a line in the release notes, so write it for the people who use the package. For example, "Keep a wide formula inside the reply".
 
-Use commit prefixes so the release workflow can pick the next version when `develop` is merged into `main`:
+Use commit prefixes so the release workflow can pick the next version when changes are backported to `main`:
 
 - `feat:` — minor release (`1.8.0` → `1.9.0`).
 - `fix:`, `perf:`, `revert:`, or an unprefixed subject — patch release (`1.8.0` → `1.8.1`).
@@ -51,22 +51,17 @@ For a change that people must act on, such as a removed prop, also add a line to
 
 ## Release a version
 
-Pull requests land on `develop`, where CI runs without publishing. Merging `develop` into `main` publishes to npm.
+Pull requests land on `develop`, where CI runs without publishing. Backporting a pull request to `main` and merging it publishes to npm.
 
-### Normal release
+### Normal release (backport to `main`)
 
-Merge `develop` into `main` with a **merge commit** (never squash or rebase — squashing hides the `feat`/`fix` commits that pick the version and causes conflicts on later merges):
+1. Add the `backport main` label to a pull request targeting `develop` (before or after merging).
+2. When the pull request is merged into `develop`, [the backport workflow](.github/workflows/backport.yml) cherry-picks its commits onto `main` and opens a backport pull request (`<title> (backport #N)`). If a cherry-pick conflicts, it comments on the original pull request with the manual cherry-pick steps.
+3. Merge the backport pull request into `main`.
 
-- **On GitHub**: open a pull request from `develop` into `main`, add the `release` label (excluded from generated notes by `.github/release.yml`), and merge with **Create a merge commit**.
-- **From the terminal**:
+The merge into `main` starts [the release workflow](.github/workflows/release.yml). It computes the next version from the commits since the last tag, runs `npm run check`, `npm test`, `npm run build` and `npm run build:demo:dist`, publishes to npm, commits `Release vX.Y.Z` and tag `vX.Y.Z` on `main`, and creates the GitHub release.
 
-  ```bash
-  git switch main && git pull --ff-only origin main && git merge --no-ff origin/develop && git push origin main
-  ```
-
-The push starts [the release workflow](.github/workflows/release.yml). It computes the next version from the commits since the last tag, runs `npm run check`, `npm test`, `npm run build` and `npm run build:demo:dist`, publishes to npm, commits `Release vX.Y.Z` and tag `vX.Y.Z` on `main`, creates the GitHub release, and merges `main` back into `develop`.
-
-For an urgent hotfix, branch off `main` and merge into `main`. The workflow publishes a patch release and merges it back into `develop`.
+For an urgent hotfix, branch off `main` and merge directly into `main` (then cherry-pick to `develop` if needed).
 
 ### Major version or prerelease
 
@@ -78,7 +73,7 @@ Auto-release stops on breaking changes and does not cut prereleases. For those, 
    - **major** (`1.8.0` → `2.0.0`) for changes that break existing code.
    - A prerelease, such as `1.9.0-beta.0`, publishes to the `next` tag on npm. `latest` stays on the last stable version.
 
-The command runs `npm run check`, sets the version in `package.json` and `package-lock.json`, commits "Release v2.0.0", tags `v2.0.0` and pushes both. The tag triggers [the release workflow](.github/workflows/release.yml) to check, build, publish, create the GitHub release, and (for stable versions) merge `main` back into `develop`.
+The command runs `npm run check`, sets the version in `package.json` and `package-lock.json`, commits "Release v2.0.0", tags `v2.0.0` and pushes both. The tag triggers [the release workflow](.github/workflows/release.yml) to check, build, publish, and create the GitHub release.
 
 ### How the workflow publishes
 
@@ -99,7 +94,7 @@ The workflow runs `npm publish`, so "Allow `npm publish`" must be on. Without it
 
 npm does not let you change these fields later. If you rename `release.yml`, delete the trusted publisher on npmjs.com and add a new one. Otherwise the publish fails.
 
-The finalize job pushes the version bump commit to `main` and back-merges into `develop` with `GITHUB_TOKEN`. If branch protection or rulesets are added to `main` or `develop` later, allow GitHub Actions to bypass push rules (or switch the push step to a GitHub App token).
+The finalize job pushes the version bump commit to `main` with `GITHUB_TOKEN`, and the backport workflow pushes backport branches with `BACKPORT_TOKEN` (if set) or `GITHUB_TOKEN`. Setting a fine-grained PAT (`Contents: write`, `Pull requests: write`) as repo secret `BACKPORT_TOKEN` makes `ci.yml` run automatically on bot-opened backport pull requests. If branch protection or rulesets are added to `main` later, allow GitHub Actions (or the `BACKPORT_TOKEN` actor) to bypass push rules.
 
 ### The first release
 

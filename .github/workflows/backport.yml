@@ -1,0 +1,110 @@
+# Cherry-picks PRs merged into develop onto main when they carry the "backport main" label,
+# and opens a backport PR against main. Merging that PR triggers release.yml to publish to npm.
+name: Backport
+
+on:
+  pull_request_target:
+    types:
+      - closed
+      - labeled
+
+permissions: {}
+
+concurrency:
+  group: backport-main-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  backport:
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.base.ref == 'develop' &&
+      contains(github.event.pull_request.labels.*.name, 'backport main') &&
+      (github.event.action == 'closed' || github.event.label.name == 'backport main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to push the backport branch
+      pull-requests: write # to open the backport PR or comment on conflicts
+    env:
+      GH_TOKEN: ${{ secrets.BACKPORT_TOKEN || github.token }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      PR_TITLE: ${{ github.event.pull_request.title }}
+      PR_COMMIT_COUNT: ${{ github.event.pull_request.commits }}
+      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+      BACKPORT_BRANCH: backport/main-${{ github.event.pull_request.number }}
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.BACKPORT_TOKEN || github.token }}
+
+      - name: Backport commits to main
+        run: |
+          existing="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BACKPORT_BRANCH" --state all --json url --jq '.[0].url // empty')"
+          if [ -n "$existing" ]; then
+            echo "Backport PR already exists: $existing"
+            exit 0
+          fi
+
+          git fetch origin develop main
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          parents="$(git rev-list --parents -n 1 "$MERGE_SHA" | awk '{print NF - 1}')"
+          if [ "$parents" -ge 2 ]; then
+            mapfile -t commits < <(git rev-list --reverse --no-merges "${MERGE_SHA}^1..${MERGE_SHA}^2")
+          elif [ "$PR_COMMIT_COUNT" -gt 1 ]; then
+            merge_subject="$(git log -1 --format=%s "$MERGE_SHA")"
+            last_pr_subject="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/commits" --jq '.[-1].commit.message | split("\n")[0]')"
+            if [ "$merge_subject" = "$last_pr_subject" ] && ! printf '%s' "$merge_subject" | grep -qE "\(#${PR_NUMBER}\)$"; then
+              mapfile -t commits < <(git rev-list --reverse "${MERGE_SHA}~${PR_COMMIT_COUNT}..${MERGE_SHA}")
+            else
+              commits=("$MERGE_SHA")
+            fi
+          else
+            commits=("$MERGE_SHA")
+          fi
+
+          if [ "${#commits[@]}" -eq 0 ]; then
+            echo "::error::No commits found to backport for PR #$PR_NUMBER."
+            exit 1
+          fi
+
+          git checkout -B "$BACKPORT_BRANCH" origin/main
+
+          failed=""
+          for sha in "${commits[@]}"; do
+            if ! git cherry-pick -x "$sha"; then
+              failed="$sha"
+              git cherry-pick --abort || true
+              break
+            fi
+          done
+
+          if [ -n "$failed" ]; then
+            commit_list="${commits[*]}"
+            gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body "$(cat <<EOF
+          Could not cherry-pick #${PR_NUMBER} onto \`main\` cleanly (conflict at \`${failed:0:7}\`).
+
+          To backport manually:
+          \`\`\`bash
+          git fetch origin main develop
+          git switch -c ${BACKPORT_BRANCH} origin/main
+          git cherry-pick -x ${commit_list}
+          git push -u origin ${BACKPORT_BRANCH}
+          \`\`\`
+          EOF
+          )"
+            echo "::error::Cherry-pick failed on $failed."
+            exit 1
+          fi
+
+          git push -u origin "$BACKPORT_BRANCH"
+          gh pr create \
+            --repo "$GITHUB_REPOSITORY" \
+            --base main \
+            --head "$BACKPORT_BRANCH" \
+            --title "${PR_TITLE} (backport #${PR_NUMBER})" \
+            --body "Backports #${PR_NUMBER} to \`main\`."
